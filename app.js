@@ -4336,25 +4336,124 @@ function salinBackupJSON() {
     }
 
     // Point 2: render Riwayat Mutasi Dompet Pribadi & Kebaikan
+    let tabLogMutasi = 'semua';
+
+    function switchLogMutasiTab(tab) {
+        tabLogMutasi = tab;
+        ['semua', 'pribadi', 'kebaikan'].forEach(t => {
+            let el = document.getElementById('tab-log-' + t);
+            if(el) el.classList.toggle('active', t === tab);
+        });
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        renderLogMutasiDompet();
+    }
+
+    // Ambil daftar log sesuai tab aktif (terbaru di atas)
+    function ambilLogMutasiTampil() {
+        if(!db.logMutasiDompet) db.logMutasiDompet = [];
+        return db.logMutasiDompet.slice().reverse().filter(l => {
+            if(tabLogMutasi === 'semua') return true;
+            let d = db.dompet.find(x => String(x.id) === String(l.dompetId));
+            if(!d) return false;
+            return tabLogMutasi === 'pribadi' ? d.kategori === 'Pribadi' : d.kategori === 'Kebaikan';
+        });
+    }
+
     function renderLogMutasiDompet() {
         let container = document.getElementById('listLogMutasi');
         if(!container) return;
-        if(!db.logMutasiDompet) db.logMutasiDompet = [];
 
-        let data = db.logMutasiDompet.slice().reverse();
-        container.innerHTML = data.map(l => {
-            let naik = l.selisih >= 0;
-            return `<div class="list-item" style="background:#fff; border:1px solid #ddd; padding:10px; border-radius:8px; margin-bottom:8px;">
+        let data = ambilLogMutasiTampil();
+
+        // Kelompokkan per tanggal (urutan tetap: terbaru di atas)
+        let grup = {};
+        let urutanTgl = [];
+        data.forEach(l => {
+            if(!grup[l.tanggal]) { grup[l.tanggal] = []; urutanTgl.push(l.tanggal); }
+            grup[l.tanggal].push(l);
+        });
+
+        let html = urutanTgl.map(tgl => {
+            let items = grup[tgl];
+            let masuk = items.filter(l => l.selisih > 0).reduce((s, l) => s + l.selisih, 0);
+            let keluar = items.filter(l => l.selisih < 0).reduce((s, l) => s + Math.abs(l.selisih), 0);
+
+            let baris = items.map(l => {
+                let naik = l.selisih >= 0;
+                return `<div class="list-item" style="background:#fff; border:1px solid #ddd; padding:8px 10px; border-radius:8px; margin-bottom:6px;">
+                    <div class="flex-between" style="align-items:flex-start;">
+                        <div style="display:flex; gap:8px; align-items:flex-start;">
+                            <input type="checkbox" class="check-log-mutasi" data-tgl="${tgl}" value="${l.id}" style="width:auto; margin:3px 0 0 0;" onchange="cekStatusPilihSemuaLog()">
+                            <div>
+                                <b>${l.namaDompet}</b><br>
+                                <span class="text-small" style="color:#888;">⏰ ${l.jam}</span>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <span class="${naik ? 'text-green' : 'text-red'}" style="font-weight:bold;">${naik ? '+' : '-'} Rp ${formatRupiah(Math.abs(l.selisih))}</span><br>
+                            <span class="text-small">Saldo jadi: Rp ${formatRupiah(l.saldoBaru)}</span><br>
+                            <button type="button" class="btn-outline" style="padding:2px 8px; font-size:10px; margin:4px 0 0 0; width:auto; border-color:#dc3545; color:#dc3545;" onclick="hapusLogMutasi('${l.id}')">🗑 Hapus</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            return `<div style="background:#e8f4fd; border-top:3px solid var(--primary); border-radius:8px 8px 0 0; padding:8px 10px; margin-top:12px; margin-bottom:6px;">
                 <div class="flex-between">
-                    <b>${l.namaDompet}</b>
-                    <span class="text-small" style="color:#888;">${formatTanggalIndo(l.tanggal)} • ${l.hari} • ⏰ ${l.jam}</span>
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:bold; font-size:12px; cursor:pointer; margin:0;">
+                        <input type="checkbox" onchange="togglePilihTanggalLog('${tgl}', this.checked)" style="width:auto; margin:0;"> 📅 ${formatTanggalIndo(tgl)}
+                    </label>
+                    <span class="text-small">${items.length} perubahan</span>
                 </div>
-                <div class="flex-between" style="margin-top:5px;">
-                    <span class="${naik ? 'text-green' : 'text-red'}" style="font-weight:bold;">${naik ? '+' : ''}Rp ${formatRupiah(l.selisih)}</span>
-                    <span class="text-small">Saldo jadi: Rp ${formatRupiah(l.saldoBaru)}</span>
+                <div style="font-size:11px; margin-top:4px;">
+                    <span class="text-green">Masuk: Rp ${formatRupiah(masuk)}</span> &nbsp;|&nbsp; <span class="text-red">Keluar: Rp ${formatRupiah(keluar)}</span>
                 </div>
-            </div>`;
-        }).join('') || '<div class="text-center text-small" style="padding:20px;">Belum ada mutasi tercatat.</div>';
+            </div>${baris}`;
+        }).join('');
+
+        container.innerHTML = html || '<div class="text-center text-small" style="padding:20px;">Belum ada mutasi tercatat.</div>';
+    }
+
+    function togglePilihSemuaLog() {
+        let chk = document.getElementById('checkSemuaLogMutasi').checked;
+        document.querySelectorAll('.check-log-mutasi').forEach(cb => cb.checked = chk);
+    }
+
+    function cekStatusPilihSemuaLog() {
+        let cb = document.querySelectorAll('.check-log-mutasi');
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = (cb.length > 0 && document.querySelectorAll('.check-log-mutasi:not(:checked)').length === 0);
+    }
+
+    function togglePilihTanggalLog(tgl, checked) {
+        document.querySelectorAll('.check-log-mutasi').forEach(cb => { if(cb.dataset.tgl === tgl) cb.checked = checked; });
+        cekStatusPilihSemuaLog();
+    }
+
+    function hapusLogMutasi(id) {
+        if(!confirm("Hapus catatan mutasi ini?\n(Catatan: Saldo dompet TIDAK berubah, hanya riwayatnya yang dihapus)")) return;
+        db.logMutasiDompet = (db.logMutasiDompet || []).filter(l => String(l.id) !== String(id));
+        simpanData(renderLogMutasiDompet);
+    }
+
+    function hapusLogMutasiTerpilih() {
+        let arr = Array.from(document.querySelectorAll('.check-log-mutasi:checked')).map(cb => String(cb.value));
+        if(arr.length === 0) return alert("Pilih minimal 1 catatan mutasi!");
+        if(!confirm(`Hapus ${arr.length} catatan mutasi terpilih?\n(Saldo dompet TIDAK berubah)`)) return;
+        db.logMutasiDompet = (db.logMutasiDompet || []).filter(l => !arr.includes(String(l.id)));
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        simpanData(renderLogMutasiDompet);
+    }
+
+    function hapusSemuaLogMutasi() {
+        if(!db.logMutasiDompet || db.logMutasiDompet.length === 0) return alert("Belum ada riwayat mutasi untuk dihapus!");
+        if(!confirm(`⚠️ PERINGATAN!\n\nSEMUA ${db.logMutasiDompet.length} catatan mutasi (Pribadi & Kebaikan) akan dihapus dan tidak bisa dikembalikan.\n\nSaldo dompet tidak berubah. Lanjutkan?`)) return;
+        db.logMutasiDompet = [];
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        simpanData(renderLogMutasiDompet);
     }
 
     function cekKapasitasMemori() {

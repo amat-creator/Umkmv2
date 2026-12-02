@@ -813,6 +813,20 @@
             <button type="button" class="btn-outline btn-back" onclick="kembaliKeMenu()">⬅ Kembali</button>
             <h4>📜 Riwayat Mutasi Dompet Pribadi & Kebaikan</h4>
             <p class="text-small" style="margin-bottom:10px;">Mencatat otomatis setiap perubahan saldo Dompet Pribadi dan Dompet Kebaikan: tanggal, hari, dan jam.</p>
+            <div class="tabs">
+                <div id="tab-log-semua" class="tab-btn active" onclick="switchLogMutasiTab('semua')">Semua</div>
+                <div id="tab-log-pribadi" class="tab-btn" onclick="switchLogMutasiTab('pribadi')">💼 Pribadi</div>
+                <div id="tab-log-kebaikan" class="tab-btn" onclick="switchLogMutasiTab('kebaikan')">🤲 Kebaikan</div>
+            </div>
+            <div style="background: #f8f9fa; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee;">
+                <label style="display: flex; align-items: center; font-size: 13px; font-weight: bold; cursor: pointer; margin-bottom: 8px;">
+                    <input type="checkbox" id="checkSemuaLogMutasi" onchange="togglePilihSemuaLog()" style="width: auto; margin: 0 10px 0 0;"> Pilih Semua
+                </label>
+                <div class="grid-2">
+                    <button type="button" class="btn-red" style="margin: 0; font-size: 12px; padding: 8px;" onclick="hapusLogMutasiTerpilih()">🗑 Hapus Terpilih</button>
+                    <button type="button" class="btn-red" style="margin: 0; font-size: 12px; padding: 8px; background: #b91c1c;" onclick="hapusSemuaLogMutasi()">⚠️ Hapus Semua</button>
+                </div>
+            </div>
             <div id="listLogMutasi"></div>
         </div>
 
