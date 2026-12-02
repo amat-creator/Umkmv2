@@ -413,6 +413,7 @@ function simpanData(renderFungsiKhusus = null) {
         tabPengeluaranAktif = tab;
         document.getElementById('tab-peng-kas').classList.remove('active');
         document.getElementById('tab-peng-pribadi').classList.remove('active');
+        document.getElementById('tab-peng-kebaikan').classList.remove('active');
         document.getElementById('tab-peng-' + tab).classList.add('active');
         renderPengeluaranList();
     }
@@ -439,12 +440,13 @@ function simpanData(renderFungsiKhusus = null) {
         if(!container) return;
         
         let data = db.pengeluaran.slice().reverse().filter(p => {
-            let isPribadi = false;
+            let kat = 'kas';
             if(p.dompetId !== 'none') {
                 let d = db.dompet.find(x => String(x.id) === String(p.dompetId));
-                if(d && d.kategori === 'Pribadi') isPribadi = true;
+                if(d && d.kategori === 'Pribadi') kat = 'pribadi';
+                else if(d && d.kategori === 'Kebaikan') kat = 'kebaikan';
             }
-            return tabPengeluaranAktif === 'pribadi' ? isPribadi : !isPribadi;
+            return kat === tabPengeluaranAktif;
         });
         
         container.innerHTML = data.map(p => {
@@ -3356,6 +3358,7 @@ function renderDaftarTransaksiBeranda() {
             "Kas Fisik": [],
             "Bank Digital": [],
             "Pribadi": [],
+            "Kebaikan": [],
             "Lainnya": []
         };
 
@@ -3368,7 +3371,7 @@ function renderDaftarTransaksiBeranda() {
 
         // 2. Render HTML Folder
         let htmlFinal = "";
-        let folderIkon = { "Kas Fisik": "💵", "Bank Digital": "🏦", "Pribadi": "💼", "Lainnya": "📁" };
+        let folderIkon = { "Kas Fisik": "💵", "Bank Digital": "🏦", "Pribadi": "💼", "Kebaikan": "🤲", "Lainnya": "📁" };
 
         for (let namaKat in grupKat) {
             let isiDompet = grupKat[namaKat];
@@ -3416,8 +3419,19 @@ function renderDaftarTransaksiBeranda() {
     // ========================================================
 
     function updateSemuaTampilan() {
-        let sal = db.dompet.filter(d => d.kategori !== 'Pribadi').reduce((s, d) => s + parseInt(d.saldo||0), 0); 
+        let sal = db.dompet.filter(d => d.kategori !== 'Pribadi' && d.kategori !== 'Kebaikan').reduce((s, d) => s + parseInt(d.saldo||0), 0); 
         let salPribadi = db.dompet.filter(d => d.kategori === 'Pribadi').reduce((s, d) => s + parseInt(d.saldo||0), 0);
+        let salKebaikan = db.dompet.filter(d => d.kategori === 'Kebaikan').reduce((s, d) => s + parseInt(d.saldo||0), 0);
+
+        let elBadgeKebaikan = document.getElementById('badge-dompet-kebaikan');
+        if(elBadgeKebaikan) {
+            if(db.dompet.some(d => d.kategori === 'Kebaikan')) {
+                elBadgeKebaikan.style.display = 'block';
+                document.getElementById('displaySaldoKebaikan').innerText = formatRupiah(salKebaikan);
+            } else {
+                elBadgeKebaikan.style.display = 'none';
+            }
+        }
         
         let elBadgePribadi = document.getElementById('badge-dompet-pribadi');
         if(elBadgePribadi) {
@@ -3631,7 +3645,7 @@ if (db.simulasi.utang) salPortal -= totalUtang;
 
             // [ FITUR 15 ] LOGIKA FILTER DOMPET PRIBADI
             let gabungPribadi = document.getElementById('cb-grafik-pribadi') ? document.getElementById('cb-grafik-pribadi').checked : true;
-            let idDompetPribadi = db.dompet.filter(d => d.kategori === 'Pribadi').map(d => String(d.id));
+            let idDompetPribadi = db.dompet.filter(d => d.kategori === 'Pribadi' || d.kategori === 'Kebaikan').map(d => String(d.id));
 
             let txFilter = db.transaksi.filter(t => {
                 if (t.tanggal !== tglStr) return false;
