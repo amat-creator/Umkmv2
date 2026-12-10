@@ -1,17 +1,17 @@
-const CACHE_NAME = 'amat-pro-v4';
+const CACHE_NAME = 'amat-pro-v5';
 const urlsToCache = [
   './',
   './index.html',
-  './core.js',
-  './navigasi.js',
-  './kasir.js',
-  './kasbon.js',
-  './produk.js',
-  './pelanggan.js',
-  './dompet.js',
-  './laporan.js',
-  './data.js',
-  './struk.js',
+  './js/core.js',
+  './js/navigasi.js',
+  './js/kasir.js',
+  './js/kasbon.js',
+  './js/produk.js',
+  './js/pelanggan.js',
+  './js/dompet.js',
+  './js/laporan.js',
+  './js/data.js',
+  './js/struk.js',
   './style.css',
   './manifest.json',
   './icon-toko.png'
