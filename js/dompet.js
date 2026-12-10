@@ -1,0 +1,831 @@
+// ===== dompet.js : Dompet, pecahan, mutasi, pemasukan, pengeluaran =====
+
+    
+
+    function eksekusiPengeluaran(e) {
+        e.preventDefault();
+        try {
+            let tgl = document.getElementById('pengeluaranTgl').value;
+            let ket = document.getElementById('pengeluaranKet').value.trim();
+            let nom = getAngkaMurni(document.getElementById('pengeluaranNominal').value);
+            let dId = document.getElementById('pengeluaranDompetId').value;
+
+            if(!tgl || !ket || nom <= 0) return alert("Isi data dengan benar!");
+            
+            db.pengeluaran.push({ id: Date.now(), tanggal: tgl, keterangan: ket, nominal: nom, dompetId: dId });
+            
+            if(dId !== 'none') {
+                let d = db.dompet.find(x => String(x.id) === String(dId));
+                if(d) d.saldo -= nom;
+            }
+            
+            updateCatatanOtomatis(tgl);
+
+            document.getElementById('pengeluaranTgl').value = ambilTanggal();
+            document.getElementById('pengeluaranKet').value = '';
+            document.getElementById('pengeluaranNominal').value = '';
+            
+            simpanData(); alert("Pengeluaran berhasil dicatat dan saldo dompet telah dipotong!");
+        } catch(err) { alert("Error: " + err.message); }
+    }
+
+    function hapusPengeluaran(id) {
+        if(confirm("Hapus catatan pengeluaran ini?\n(Catatan: Saldo dompet TIDAK otomatis kembali, silakan edit manual jika perlu)")) {
+            let pHapus = db.pengeluaran.find(p => String(p.id) === String(id));
+            let tglHapus = pHapus ? pHapus.tanggal : null;
+            db.pengeluaran = db.pengeluaran.filter(p => String(p.id) !== String(id));
+            if(tglHapus) updateCatatanOtomatis(tglHapus);
+            simpanData();
+        }
+    }
+
+    function eksekusiPemasukan(e) {
+        e.preventDefault();
+        try {
+            let tgl = document.getElementById('pemasukanTgl').value;
+            let ket = document.getElementById('pemasukanKet').value.trim();
+            let nom = getAngkaMurni(document.getElementById('pemasukanNominal').value);
+            let dId = document.getElementById('pemasukanDompetId').value;
+
+            if(!tgl || !ket || nom <= 0) return alert("Isi data dengan benar!");
+
+            if(!db.pemasukan) db.pemasukan = [];
+            db.pemasukan.push({ id: Date.now(), tanggal: tgl, keterangan: ket, nominal: nom, dompetId: dId });
+
+            if(dId !== 'none') {
+                let d = db.dompet.find(x => String(x.id) === String(dId));
+                if(d) d.saldo += nom;
+            }
+
+            updateCatatanOtomatis(tgl);
+
+            document.getElementById('pemasukanTgl').value = ambilTanggal();
+            document.getElementById('pemasukanKet').value = '';
+            document.getElementById('pemasukanNominal').value = '';
+
+            simpanData(); alert("Pemasukan berhasil dicatat dan saldo dompet telah ditambah!");
+        } catch(err) { alert("Error: " + err.message); }
+    }
+
+    function renderPemasukanList() {
+        let container = document.getElementById('listPemasukan');
+        if(!container) return;
+        if(!db.pemasukan) db.pemasukan = [];
+
+        let data = db.pemasukan.slice().reverse();
+        container.innerHTML = data.map(p => {
+            let namaDompet = "Tanpa Dompet";
+            if(p.dompetId !== 'none') {
+                let d = db.dompet.find(x => String(x.id) === String(p.dompetId));
+                if(d) namaDompet = d.nama;
+            }
+            return `<div class="list-item flex-between" style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom:8px; align-items:center;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <input type="checkbox" class="check-pemasukan" value="${p.id}" style="width:auto; margin:0;">
+                    <div>
+                        <span class="text-small">📅 ${formatTanggalIndo(p.tanggal)}</span><br>
+                        <b>${p.keterangan}</b><br>
+                        <span class="text-small" style="color:#666;">Ke: <b class="text-green">${namaDompet}</b></span>
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <b class="text-green" style="font-size:16px;">+ Rp ${formatRupiah(p.nominal)}</b><br>
+                    <button type="button" class="btn-outline" style="padding:4px 10px; font-size:10px; margin-top:5px; width:auto; border-color:#dc3545; color:#dc3545;" onclick="hapusPemasukan('${p.id}')">Hapus</button>
+                </div>
+            </div>`;
+        }).join('') || '<div class="text-center text-small" style="padding:20px;">Belum ada pemasukan.</div>';
+    }
+
+    function togglePilihSemuaPemasukan() {
+        let chk = document.getElementById('checkSemuaPemasukan').checked;
+        document.querySelectorAll('.check-pemasukan').forEach(cb => cb.checked = chk);
+    }
+
+    function hapusPemasukan(id) {
+        if(confirm("Hapus catatan pemasukan ini?\n(Catatan: Saldo dompet TIDAK otomatis kembali, silakan edit manual jika perlu)")) {
+            let pHapus = db.pemasukan.find(x => String(x.id) === String(id));
+            let tglHapus = pHapus ? pHapus.tanggal : null;
+            db.pemasukan = db.pemasukan.filter(x => String(x.id) !== String(id));
+            if(tglHapus) updateCatatanOtomatis(tglHapus);
+            simpanData();
+        }
+    }
+
+    function hapusPemasukanTerpilih() {
+        let arr = Array.from(document.querySelectorAll('.check-pemasukan:checked')).map(cb => String(cb.value));
+        if(arr.length === 0) return alert("Pilih minimal 1 pemasukan!");
+        if(confirm(`Hapus ${arr.length} pemasukan terpilih?`)) {
+            let tglTerdampak = [...new Set(db.pemasukan.filter(p => arr.includes(String(p.id))).map(p => p.tanggal))];
+            db.pemasukan = db.pemasukan.filter(p => !arr.includes(String(p.id)));
+            tglTerdampak.forEach(t => updateCatatanOtomatis(t));
+            if(document.getElementById('checkSemuaPemasukan')) document.getElementById('checkSemuaPemasukan').checked = false;
+            simpanData();
+        }
+    }
+
+    let tabPengeluaranAktif = 'kas';
+    function switchPengeluaranTab(tab) {
+        tabPengeluaranAktif = tab;
+        document.getElementById('tab-peng-kas').classList.remove('active');
+        document.getElementById('tab-peng-pribadi').classList.remove('active');
+        document.getElementById('tab-peng-kebaikan').classList.remove('active');
+        document.getElementById('tab-peng-' + tab).classList.add('active');
+        renderPengeluaranList();
+    }
+    
+    function togglePilihSemuaPengeluaran() {
+        let chk = document.getElementById('checkSemuaPengeluaran').checked;
+        document.querySelectorAll('.check-pengeluaran').forEach(cb => cb.checked = chk);
+    }
+    
+    function hapusPengeluaranTerpilih() {
+        let arr = Array.from(document.querySelectorAll('.check-pengeluaran:checked')).map(cb => String(cb.value));
+        if(arr.length === 0) return alert("Pilih minimal 1 pengeluaran!");
+        if(confirm(`Hapus ${arr.length} pengeluaran terpilih?`)) {
+            let tglTerdampak = [...new Set(db.pengeluaran.filter(p => arr.includes(String(p.id))).map(p => p.tanggal))];
+            db.pengeluaran = db.pengeluaran.filter(p => !arr.includes(String(p.id)));
+            tglTerdampak.forEach(t => updateCatatanOtomatis(t));
+            if(document.getElementById('checkSemuaPengeluaran')) document.getElementById('checkSemuaPengeluaran').checked = false;
+            simpanData();
+        }
+    }
+
+    function renderPengeluaranList() {
+        let container = document.getElementById('listPengeluaran');
+        if(!container) return;
+        
+        let data = db.pengeluaran.slice().reverse().filter(p => {
+            let kat = 'kas';
+            if(p.dompetId !== 'none') {
+                let d = db.dompet.find(x => String(x.id) === String(p.dompetId));
+                if(d && d.kategori === 'Pribadi') kat = 'pribadi';
+                else if(d && d.kategori === 'Kebaikan') kat = 'kebaikan';
+            }
+            return kat === tabPengeluaranAktif;
+        });
+        
+        container.innerHTML = data.map(p => {
+            let namaDompet = "Tanpa Dompet";
+            if(p.dompetId !== 'none') {
+                let d = db.dompet.find(x => String(x.id) === String(p.dompetId));
+                if(d) namaDompet = d.nama;
+            }
+            return `<div class="list-item flex-between" style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom:8px; align-items:center;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <input type="checkbox" class="check-pengeluaran" value="${p.id}" style="width:auto; margin:0;">
+                    <div>
+                        <span class="text-small">📅 ${formatTanggalIndo(p.tanggal)}</span><br>
+                        <b>${p.keterangan}</b><br>
+                        <span class="text-small" style="color:#666;">Sumber: <b class="text-red">${namaDompet}</b></span>
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <b class="text-red" style="font-size:16px;">- Rp ${formatRupiah(p.nominal)}</b><br>
+                    <button type="button" class="btn-outline" style="padding:4px 10px; font-size:10px; margin-top:5px; width:auto; border-color:#dc3545; color:#dc3545;" onclick="hapusPengeluaran('${p.id}')">Hapus</button>
+                </div>
+            </div>`;
+        }).join('') || '<div class="text-small text-center" style="padding:15px;">Belum ada pengeluaran di kategori ini</div>';
+    }
+
+    function hitungPortalDompet() { 
+        db.simulasi.piutang = document.getElementById('cb-portal-piutang').checked; 
+        db.simulasi.untungKasbon = document.getElementById('cb-portal-untung') ? document.getElementById('cb-portal-untung').checked : false;
+        db.simulasi.utang = document.getElementById('cb-portal-utang').checked; 
+        db.simulasi.terapkanKeHeader = document.getElementById('cb-portal-header').checked;
+        simpanData(); 
+    }
+
+    function eksekusiTambahDompet(e) { 
+        e.preventDefault();
+        try {
+            let nama = document.getElementById('namaDompetBaru').value.trim(); let kat = document.getElementById('kategoriDompetBaru').value; let saldo = getAngkaMurni(document.getElementById('saldoAwalDompet').value);
+            if(!nama) return alert("Isi nama dompet!");
+            db.dompet.push({ id: Date.now(), nama: nama, kategori: kat, saldo: saldo, pecahan: [] }); document.getElementById('namaDompetBaru').value = ''; document.getElementById('saldoAwalDompet').value = ''; simpanData(); 
+        } catch(err) { alert("Error: " + err.message); }
+    }
+    
+    function hapusDompetItem(id) { if(confirm("Hapus dompet ini beserta isinya?")) { db.dompet = db.dompet.filter(d => String(d.id) !== String(id)); simpanData(); } }
+
+
+
+    
+    function eksekusiEditSaldoPintar(e) {
+        e.preventDefault();
+        let id = document.getElementById('editSaldoDompetId').value;
+        let d = db.dompet.find(x => String(x.id) === String(id)); 
+        if(!d) return;
+        
+        let jenis = document.getElementById('jenisEditSaldo').value;
+        let nom = getAngkaMurni(document.getElementById('editSaldoNominal').value);
+        if(nom < 0) return alert("Nominal tidak valid!");
+        
+        if(jenis === 'tambah') d.saldo += nom;
+        else if(jenis === 'kurang') d.saldo -= nom;
+        else if(jenis === 'ubah') d.saldo = nom;
+        
+        simpanData();
+        document.getElementById('modal-edit-saldo').classList.remove('active');
+        alert("Saldo " + d.nama + " berhasil disesuaikan!");
+    }
+
+    function bukaModalEditSaldo(id) {
+        let d = db.dompet.find(x => String(x.id) === String(id)); 
+        if(!d) return;
+        document.getElementById('editSaldoDompetId').value = id;
+        document.getElementById('labelEditSaldoDompet').innerText = d.nama + " (Saat ini: Rp " + formatRupiah(d.saldo) + ")";
+        document.getElementById('jenisEditSaldo').value = 'tambah';
+        document.getElementById('editSaldoNominal').value = '';
+        document.getElementById('modal-edit-saldo').classList.add('active');
+    }
+
+
+    function bukaModalBungaBank(id) {
+        let d = db.dompet.find(x => String(x.id) === String(id)); 
+        if(!d) return;
+        document.getElementById('bungaDompetId').value = id;
+        document.getElementById('labelBungaDompet').innerText = d.nama + " (Saldo: Rp " + formatRupiah(d.saldo) + ")";
+        document.getElementById('bungaPersenVal').value = d.bungaPersen || '';
+        document.getElementById('modal-bunga-bank').classList.add('active');
+    }
+
+    function eksekusiSetBunga(e) {
+        e.preventDefault();
+        let id = document.getElementById('bungaDompetId').value;
+        let d = db.dompet.find(x => String(x.id) === String(id)); 
+        if(!d) return;
+        
+        let persen = parseFloat(document.getElementById('bungaPersenVal').value);
+        if(isNaN(persen) || persen < 0) return alert("Persentase tidak valid!");
+        
+        d.bungaPersen = persen;
+        if(!d.bungaLastUpdate) d.bungaLastUpdate = ambilTanggal(); // Trigger tanggal agar tidak error
+        
+        simpanData();
+        document.getElementById('modal-bunga-bank').classList.remove('active');
+        alert("Sip! Bunga " + persen + "% per hari aktif untuk " + d.nama);
+    }
+
+
+    function bukaModalMutasi() {
+        if(db.dompet.length < 2) return alert("Minimal harus punya 2 dompet untuk mutasi!");
+        document.getElementById('mutasiNominal').value = '';
+        document.getElementById('modal-mutasi').classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    
+    function eksekusiMutasi(e) {
+        e.preventDefault();
+        let idDari = document.getElementById('mutasiDari').value;
+        let idKe = document.getElementById('mutasiKe').value;
+        let nominal = getAngkaMurni(document.getElementById('mutasiNominal').value);
+        
+        if(idDari === idKe) return alert("Dompet asal dan tujuan tidak boleh sama!");
+        if(nominal <= 0) return alert("Nominal mutasi tidak valid!");
+        
+        let dDari = db.dompet.find(x => String(x.id) === String(idDari));
+        let dKe = db.dompet.find(x => String(x.id) === String(idKe));
+        
+        if(!dDari || !dKe) return alert("Dompet tidak ditemukan!");
+        if(dDari.saldo < nominal) {
+            if(!confirm(`Saldo ${dDari.nama} kurang dari nominal yang dipindah. Lanjutkan jadi minus?`)) return;
+        }
+        
+        dDari.saldo -= nominal;
+        dKe.saldo += nominal;
+
+        // Catat jejak pemindahan saldo supaya muncul di laporan Mutasi Saldo
+        if(!db.mutasiManual) db.mutasiManual = [];
+        db.mutasiManual.push({
+            id: Date.now() + Math.random(),
+            tanggal: ambilTanggal(),
+            dariId: dDari.id,
+            dariNama: dDari.nama,
+            keId: dKe.id,
+            keNama: dKe.nama,
+            nominal: nominal
+        });
+        
+        simpanData();
+        document.getElementById('modal-mutasi').classList.remove('active');
+        alert(`Berhasil pindah saldo Rp ${formatRupiah(nominal)} dari ${dDari.nama} ke ${dKe.nama}!`);
+    }
+
+    function bukaDetailDompet(id) {
+        idDompetAktif = String(id); let d = db.dompet.find(x => String(x.id) === String(id)); if(!d) return;
+        document.getElementById('sub-dompet').style.display = 'none'; document.getElementById('sub-dompet-detail').style.display = 'block';
+        document.getElementById('jd-nama-dompet').innerText = d.nama; document.getElementById('jd-kategori-dompet').innerText = "Kategori: " + (d.kategori || "Kas Fisik"); document.getElementById('jd-saldo-sistem').innerText = formatRupiah(d.saldo);
+        // Pecahan dikosongkan agar pengguna menambah manual
+        if (!d.pecahan) { d.pecahan = []; }
+        renderPecahanDompet();
+    }
+    function kembaliKeDompetUtama() { document.getElementById('sub-dompet-detail').style.display = 'none'; document.getElementById('sub-dompet').style.display = 'block'; idDompetAktif = null; }
+
+    function geserPosisiDompet(index) {
+        let total = db.dompet.length;
+        let opsi = prompt(`Pindahkan dompet ini ke urutan nomor berapa?\n\nKetik angka 1 sampai ${total}:`, index + 1);
+        if (opsi !== null && opsi.trim() !== "") {
+            let target = parseInt(opsi) - 1;
+            if (isNaN(target) || target < 0 || target >= total) {
+                alert(`Nomor tidak valid! Harap masukkan angka antara 1 sampai ${total}.`);
+                return;
+            }
+            if (target === index) return; // Tidak ada perubahan
+            
+            // Pindahkan item
+            let dipindah = db.dompet.splice(index, 1)[0];
+            db.dompet.splice(target, 0, dipindah);
+            
+            simpanData();
+        }
+    }
+
+    function togglePilihSemuaDompet() { let chk = document.getElementById('checkSemuaDompet').checked; document.querySelectorAll('.check-dompet').forEach(cb => cb.checked = chk); }
+    function cekStatusPilihSemuaDompet() { let cb = document.querySelectorAll('.check-dompet'); if(document.getElementById('checkSemuaDompet')) document.getElementById('checkSemuaDompet').checked = (cb.length > 0 && document.querySelectorAll('.check-dompet:not(:checked)').length === 0); }
+    function hapusDompetTerpilih() { 
+        let arr = Array.from(document.querySelectorAll('.check-dompet:checked')).map(cb => String(cb.value)); 
+        if(arr.length === 0) return alert("Pilih minimal 1 dompet untuk dihapus!"); 
+        if(confirm(`Yakin ingin menghapus ${arr.length} dompet terpilih beserta saldonya?`)) { 
+            db.dompet = db.dompet.filter(d => !arr.includes(String(d.id))); 
+            if(document.getElementById('checkSemuaDompet')) document.getElementById('checkSemuaDompet').checked = false; 
+            simpanData(); 
+        } 
+    }
+    function renderPecahanDompet() {
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif));
+        if (!d) return;
+
+        document.getElementById('daftar-pecahan-dinamis').innerHTML = d.pecahan.map((p, idx) => {
+            // Mesin pembaca UI: Jika Auto 000 aktif, angka di kotak dibagi 1000 agar terlihat seperti aslinya
+            let nilaiTampil = p.nilai === 0 ? '' : (p.autoRibuan ? formatRupiah(p.nilai / 1000) : formatRupiah(p.nilai));
+            let adjustTampil = p.adjust ? formatRupiah(p.adjust) : '';
+            // Ganti warna tombol kalau saklar Auto 000 aktif
+            let btnAutoStyle = p.autoRibuan ? 'background:#28a745; color:white; border-color:#28a745;' : 'background:#fff; color:#007bff; border-color:#007bff;';
+
+            return `
+        <div style="display:flex; align-items:center; background:#f8f9fa; padding:10px; border-radius:8px; border:1px solid #ddd; margin-bottom:8px;">
+            <div style="flex:1;">
+                <span style="font-size:13px; font-weight:bold; color: #333; display:block; margin-bottom:5px;">${p.nama}</span>
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <span style="font-size:12px; color:#666; font-weight:bold;">Rp</span>
+                    <input type="text" id="input-pecahan-${idx}" inputmode="numeric" value="${nilaiTampil}" placeholder="0" oninput="formatInputRupiah(event); updateNilaiPecahan(${idx}, this.value)" style="margin-bottom:0; padding:8px; width:100px;">
+                    
+                    <button type="button" class="btn-outline" style="width:auto; padding:8px; margin:0; font-size:12px; background:#fff;" onclick="tambahNolTigaPecahan(${idx})"><b>000</b></button>
+                    
+                    <button type="button" class="btn-outline" style="width:auto; padding:8px; margin:0; font-size:12px; ${btnAutoStyle}" onclick="toggleAutoRibuan(${idx})"><b>Auto 000</b></button>
+
+                    <button type="button" class="btn-warning" style="width:auto; padding:8px; margin:0; font-size:13px; border:none; background:#ffc107;" onclick="resetNilaiPecahan(${idx})">🧹</button>
+                </div>
+                
+                <div style="display:flex; align-items:center; gap:5px; margin-top: 5px;">
+                    <input type="text" id="input-adjust-${idx}" inputmode="numeric" value="${adjustTampil}" placeholder="Hitung cepat (Rp)" oninput="formatInputRupiah(event); simpanNilaiAdjust(${idx}, this.value)" style="margin-bottom:0; padding:6px; width:115px; font-size:11px;">
+                    <button type="button" class="btn-green" style="width:auto; padding:6px 12px; margin:0; font-size:11px;" onclick="adjustPecahan(${idx}, 'tambah')">➕</button>
+                    <button type="button" class="btn-red" style="width:auto; padding:6px 12px; margin:0; font-size:11px;" onclick="adjustPecahan(${idx}, 'kurang')">➖</button>
+                </div>
+
+                <div class="text-bantuan" id="bantuan-pecahan-${idx}" style="font-size:10px; color:#888; margin-top:3px;">Terbaca: Rp ${formatRupiah(p.nilai)}</div>
+            </div>
+            <button type="button" class="btn-red" style="width:auto; padding:10px 12px; margin-left:5px; font-size:12px; border-radius:6px;" onclick="hapusBarisPecahan(${idx})">X</button>
+        </div>`
+        }).join(''); 
+        
+        hitungOtomatisPecahan();
+    }
+
+    function adjustPecahan(idx, operasi) {
+        let adjustInput = document.getElementById('input-adjust-' + idx);
+        let mainInput = document.getElementById('input-pecahan-' + idx);
+        if (!adjustInput || !mainInput) return;
+        
+        let valAdjust = getAngkaMurni(adjustInput.value);
+        if (valAdjust === 0) return;
+        
+        let valMain = getAngkaMurni(mainInput.value);
+        if (operasi === 'tambah') {
+            valMain += valAdjust;
+        } else if (operasi === 'kurang') {
+            valMain -= valAdjust;
+            if (valMain < 0) valMain = 0;
+        }
+        
+        mainInput.value = formatRupiah(valMain);
+        updateNilaiPecahan(idx, valMain);
+        // adjustInput.value = ''; // (Baris ini dihapus agar nilai standby)
+        mainInput.focus();
+    }
+    
+    function tambahNolTigaPecahan(idx) {
+        let inputEl = document.getElementById('input-pecahan-' + idx);
+        if(!inputEl) return;
+        let val = getAngkaMurni(inputEl.value);
+        if(val === 0) return; 
+        
+        let newVal = val * 1000;
+        inputEl.value = formatRupiah(newVal);
+        updateNilaiPecahan(idx, inputEl.value);
+        inputEl.focus(); // Tarik paksa keyboard agar tidak hilang!
+    }
+
+    function resetNilaiPecahan(idx) {
+        let inputEl = document.getElementById('input-pecahan-' + idx);
+        if(!inputEl) return;
+        inputEl.value = '';
+        updateNilaiPecahan(idx, '');
+        inputEl.focus(); // Tarik paksa keyboard agar tetap tampil di layar
+    }
+
+    function tambahPecahan() { let namaP = prompt("Masukkan jenis pecahan:"); if(namaP && namaP.trim() !== "") { let d = db.dompet.find(x => String(x.id) === String(idDompetAktif)); d.pecahan.push({ nama: namaP.trim(), nilai: 0, adjust: 0, autoRibuan: false }); renderPecahanDompet(); } }
+    function hapusBarisPecahan(idx) { if(confirm("Hapus baris pecahan ini?")) { let d = db.dompet.find(x => String(x.id) === String(idDompetAktif)); d.pecahan.splice(idx, 1); renderPecahanDompet(); } }
+    function updateNilaiPecahan(idx, val) { 
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif)); 
+        let angka = getAngkaMurni(val); 
+        // Jika saklar Auto 000 aktif, angka yang diketik otomatis dikali 1000 di background
+        if(d.pecahan[idx].autoRibuan) angka = angka * 1000;
+        
+        d.pecahan[idx].nilai = angka; 
+        document.getElementById('bantuan-pecahan-'+idx).innerText = "Terbaca: Rp " + formatRupiah(angka); 
+        hitungOtomatisPecahan(); 
+        // Simpan senyap agar aman bila ter-refresh (tanpa render ulang UI biar keyboard gak hilang)
+        localStorage.setItem('sistemUMKMPro', JSON.stringify(db));
+    }
+
+    function toggleAutoRibuan(idx) {
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif));
+        // Balikkan state saklar (On/Off)
+        d.pecahan[idx].autoRibuan = !d.pecahan[idx].autoRibuan;
+        
+        let inputEl = document.getElementById('input-pecahan-' + idx);
+        if(inputEl) updateNilaiPecahan(idx, inputEl.value);
+        
+        renderPecahanDompet(); // Refresh UI untuk mengganti warna tombol
+    }
+
+    function simpanNilaiAdjust(idx, val) {
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif));
+        d.pecahan[idx].adjust = getAngkaMurni(val);
+        localStorage.setItem('sistemUMKMPro', JSON.stringify(db));
+    }
+
+    function hitungOtomatisPecahan() {
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif)); let totalFisik = d.pecahan.reduce((sum, p) => sum + p.nilai, 0); document.getElementById('jd-saldo-fisik').innerText = formatRupiah(totalFisik);
+        let selisih = totalFisik - d.saldo; let elSelisih = document.getElementById('jd-status-selisih');
+        if (selisih === 0) elSelisih.innerHTML = "<span class='text-green'>✅ Pas (Rp 0)</span>"; else if (selisih > 0) elSelisih.innerHTML = "<span class='text-blue'>⚠ Lebih (+ Rp " + formatRupiah(selisih) + ")</span>"; else elSelisih.innerHTML = "<span class='text-red'>❌ Kurang (- Rp " + formatRupiah(Math.abs(selisih)) + ")</span>";
+    }
+    function simpanFinalPecahan() {
+        let d = db.dompet.find(x => String(x.id) === String(idDompetAktif)); let totalFisik = d.pecahan.reduce((sum, p) => sum + p.nilai, 0); let selisih = totalFisik - d.saldo;
+        let pesan = `Konfirmasi Laci:\nSaldo Sistem: Rp ${formatRupiah(d.saldo)}\nFisik Laci: Rp ${formatRupiah(totalFisik)}\n`;
+        if (selisih !== 0) pesan += `\nAda selisih ${selisih > 0 ? "LEBIH" : "KURANG"} Rp ${formatRupiah(Math.abs(selisih))}.\nKlik OK untuk mengubah saldo sistem.`; else pesan += "\nSaldo Pas! Simpan catatan ini?";
+        if(confirm(pesan)) { if (selisih !== 0) d.saldo = totalFisik; simpanData(); alert("Berhasil dikunci!"); kembaliKeDompetUtama(); }
+    }
+
+    // ========================================================
+    // 🗂️ AREA KHUSUS MESIN FOLDER (DOMPET, DLL)
+    // Area ini dibuat agar aman saat kita mau otak-atik (odadek)
+    // ========================================================
+    function toggleFolderDinamis(idFolder) {
+        let el = document.getElementById(idFolder);
+        if (el) el.classList.toggle('active');
+    }
+
+    function renderDaftarDompetFolder() {
+        let wadah = document.getElementById('listDompet');
+        if (!wadah) return;
+
+        if (db.dompet.length === 0) {
+            wadah.innerHTML = '<div class="text-small text-center" style="padding:15px; color: gray;">Belum ada dompet.</div>';
+            return;
+        }
+
+        // 1. Kelompokkan Dompet Berdasarkan Kategori
+        let grupKat = {
+            "Kas Fisik": [],
+            "Bank Digital": [],
+            "Pribadi": [],
+            "Kebaikan": [],
+            "Lainnya": []
+        };
+
+        db.dompet.forEach((d, index) => {
+            let dLengkap = { ...d, indexAsli: index };
+            let kat = d.kategori || 'Kas Fisik';
+            if (grupKat[kat]) grupKat[kat].push(dLengkap);
+            else grupKat["Lainnya"].push(dLengkap);
+        });
+
+        // 2. Render HTML Folder
+        let htmlFinal = "";
+        let folderIkon = { "Kas Fisik": "💵", "Bank Digital": "🏦", "Pribadi": "💼", "Kebaikan": "🤲", "Lainnya": "📁" };
+
+        for (let namaKat in grupKat) {
+            let isiDompet = grupKat[namaKat];
+            if (isiDompet.length > 0) {
+                let totalSaldoGrup = isiDompet.reduce((sum, d) => sum + (Number(d.saldo) || 0), 0);
+                let idFolder = "folder-dompet-" + namaKat.replace(/\s+/g, '-').toLowerCase();
+
+                htmlFinal += `
+                <div class="kat-folder" onclick="toggleFolderDinamis('${idFolder}')">
+                    <div>${folderIkon[namaKat]} ${namaKat}</div>
+                    <div style="font-size:11px; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:12px;">
+                        ${isiDompet.length} Dompet | Rp ${formatRupiah(totalSaldoGrup)}
+                    </div>
+                </div>
+                <div id="${idFolder}" class="kat-content active">`;
+                
+                htmlFinal += isiDompet.map(d => `
+                <div class="list-item" ondblclick="geserPosisiDompet(${d.indexAsli})" style="border-left: 4px solid var(--primary); padding: 10px; background: #fff; margin-bottom:8px; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.05); cursor: pointer;" title="Ketuk 2x untuk geser urutan!">
+                    <div class="flex-between" style="align-items: center;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <input type="checkbox" class="check-dompet" value="${d.id}" style="width:auto; margin:0;" onchange="cekStatusPilihSemuaDompet()">
+                            <div>
+                                <b style="font-size: 14px;">${d.nama}</b><br>
+                                <span class="text-green" style="font-size: 13px; font-weight: bold;">Rp ${formatRupiah(d.saldo)}</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Tombol Aksi Minimalis 1 Baris -->
+                        <div style="display:flex; gap:5px;">
+                            <button type="button" class="btn-outline" style="width:auto; padding:6px 8px; margin:0; font-size:14px; background: #eef2f5;" onclick="bukaDetailDompet('${d.id}')" title="Hitung Pecahan">🧮</button>
+                            <button type="button" class="btn-green" style="width:auto; padding:6px 8px; margin:0; font-size:14px; border:none;" onclick="bukaModalBungaBank('${d.id}')" title="Bunga Bank">🌱</button>
+                            <button type="button" class="btn-warning" style="width:auto; padding:6px 8px; margin:0; font-size:14px; border:none; color:white;" onclick="bukaModalEditSaldo('${d.id}')" title="Edit Saldo">✏️</button>
+                            <button type="button" class="btn-red" style="width:auto; padding:6px 8px; margin:0; font-size:14px;" onclick="hapusDompetItem('${d.id}')" title="Hapus Dompet">🗑️</button>
+                        </div>
+                    </div>
+                </div>`).join('');
+                
+                htmlFinal += `</div>`;
+            }
+        }
+        wadah.innerHTML = htmlFinal;
+    }
+// ==========================================
+    // MESIN MUTASI ARUS KAS
+    // ==========================================
+    function switchMutasiTab(tab) {
+        mutasiTabAktif = tab;
+        document.querySelectorAll('#sub-mutasi .tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('tab-mutasi-' + tab).classList.add('active');
+        document.getElementById('wadahFilterDompetMutasi').style.display = (tab === 'dompet') ? 'block' : 'none';
+        renderMutasiSaldo();
+    }
+
+    function renderMutasiSaldo() {
+        let tglMulai = document.getElementById('mutasiTglMulai').value;
+        let tglAkhir = document.getElementById('mutasiTglAkhir').value;
+        let dFilterId = document.getElementById('filterMutasiDompet').value;
+
+        if (!tglMulai || !tglAkhir) return alert("Pilih tanggal dulu!");
+
+        let aliranDana = [];
+        let totalIn = 0;
+        let totalOut = 0;
+
+        // 1. Ambil dari Transaksi Jualan
+        db.transaksi.forEach(t => {
+            if (t.tanggal >= tglMulai && t.tanggal <= tglAkhir) {
+                if (t.modal > 0 && t.status === 'Lunas') {
+                    aliranDana.push({ tgl: t.tanggal, ket: t.namaProduk, tipe: 'GROUP', masuk: t.total, keluar: t.modal, dMasuk: t.dompetMasuk, dModal: t.dompetModal });
+                    totalIn += t.total; totalOut += t.modal;
+                } else if (t.status === 'Lunas') {
+                    aliranDana.push({ tgl: t.tanggal, ket: "Jualan: " + t.namaProduk, tipe: 'IN', nominal: t.total, dId: t.dompetMasuk });
+                    totalIn += t.total;
+                } else if (t.modal > 0) {
+                    aliranDana.push({ tgl: t.tanggal, ket: "Beli Modal: " + t.namaProduk, tipe: 'OUT', nominal: t.modal, dId: t.dompetModal });
+                    totalOut += t.modal;
+                }
+            }
+        });
+
+        // 2. Ambil dari Pengeluaran
+        db.pengeluaran.forEach(p => {
+            if (p.tanggal >= tglMulai && p.tanggal <= tglAkhir) {
+                aliranDana.push({ tgl: p.tanggal, ket: "Biaya: " + p.keterangan, tipe: 'OUT', nominal: p.nominal, dId: p.dompetId });
+                totalOut += p.nominal;
+            }
+        });
+
+        // 3b. Ambil dari Pemindahan Saldo Manual (Mutasi Antar Dompet)
+        if (Array.isArray(db.mutasiManual)) {
+            db.mutasiManual.forEach(m => {
+                if (m.tanggal >= tglMulai && m.tanggal <= tglAkhir) {
+                    aliranDana.push({ tgl: m.tanggal, ket: "🔄 Pindah Saldo ke " + m.keNama, tipe: 'OUT', nominal: m.nominal, dId: m.dariId });
+                    aliranDana.push({ tgl: m.tanggal, ket: "🔄 Terima Pindah Saldo dari " + m.dariNama, tipe: 'IN', nominal: m.nominal, dId: m.keId });
+                    totalOut += Number(m.nominal);
+                    totalIn += Number(m.nominal);
+                }
+            });
+        }
+
+        // 3. Ambil dari Cicilan & Catatan Awal Utang/Piutang
+        db.utang.forEach(u => {
+            // A. Catat pencairan awal Kasbon Manual (yang tidak masuk lewat Kasir / tidak ada transId)
+            if (u.rincianBarang) {
+                u.rincianBarang.forEach(r => {
+                    // Jika transId kosong, berarti ini utang manual yang memotong saldo langsung
+                    if (!r.transId && r.tanggal >= tglMulai && r.tanggal <= tglAkhir) {
+                        let tipeDanaAwal = u.jenis === 'Piutang' ? 'OUT' : 'IN';
+                        let ketDanaAwal = u.jenis === 'Piutang' ? "Ngasbon: " + u.nama : "Titipan/Nabung: " + u.nama;
+                        aliranDana.push({ tgl: r.tanggal, ket: ketDanaAwal, tipe: tipeDanaAwal, nominal: r.nominal, dId: u.dompetId });
+                        if (tipeDanaAwal === 'IN') totalIn += Number(r.nominal); else totalOut += Number(r.nominal);
+                    }
+                });
+            }
+
+            // B. Catat cicilan pembayarannya
+            if (u.cicilan) {
+                u.cicilan.forEach(c => {
+                    if (c.tanggal >= tglMulai && c.tanggal <= tglAkhir) {
+                        let tipeDana = u.jenis === 'Piutang' ? 'IN' : 'OUT';
+                        let ketDana = u.jenis === 'Piutang' ? "Terima Cicilan dr " + u.nama : "Bayar Utang ke " + u.nama;
+                        aliranDana.push({ tgl: c.tanggal, ket: ketDana, tipe: tipeDana, nominal: c.nominal, dId: u.dompetId });
+                        if (tipeDana === 'IN') totalIn += Number(c.nominal); else totalOut += Number(c.nominal);
+                    }
+                });
+            }
+        });
+
+        aliranDana.sort((a, b) => new Date(b.tgl) - new Date(a.tgl));
+
+        if(mutasiTabAktif === 'dompet' && dFilterId && dFilterId !== 'none') {
+            aliranDana = aliranDana.filter(d => {
+                if(d.tipe === 'GROUP') return String(d.dMasuk) === String(dFilterId) || String(d.dModal) === String(dFilterId);
+                return String(d.dId) === String(dFilterId);
+            });
+            // Hitung ulang total khusus dompet ini
+            totalIn = 0; totalOut = 0;
+            aliranDana.forEach(d => {
+                if(d.tipe === 'GROUP') {
+                    if(String(d.dMasuk) === String(dFilterId)) totalIn += d.masuk;
+                    if(String(d.dModal) === String(dFilterId)) totalOut += d.keluar;
+                } else {
+                    if(d.tipe === 'IN') totalIn += d.nominal;
+                    else totalOut += d.nominal;
+                }
+            });
+        }
+
+        document.getElementById('rekapMutasiRingkas').style.display = 'grid';
+        document.getElementById('totalMutasiMasuk').innerText = formatRupiah(totalIn);
+        document.getElementById('totalMutasiKeluar').innerText = formatRupiah(totalOut);
+
+        document.getElementById('listMutasiSaldo').innerHTML = aliranDana.map(d => {
+            if(d.tipe === 'GROUP') {
+                let nmMasuk = "Sistem"; let nmModal = "Sistem";
+                if(d.dMasuk && d.dMasuk !== 'none') { let dm = db.dompet.find(x => String(x.id) === String(d.dMasuk)); if(dm) nmMasuk = dm.nama; }
+                if(d.dModal && d.dModal !== 'none') { let dm = db.dompet.find(x => String(x.id) === String(d.dModal)); if(dm) nmModal = dm.nama; }
+                
+                return `
+                <div class="list-item" style="border-left: 4px solid #333; background: white; padding: 10px; margin-bottom: 8px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                    <div style="margin-bottom: 8px; border-bottom: 1px dashed #eee; padding-bottom: 5px;">
+                        <span class="text-small">📅 ${formatTanggalIndo(d.tgl)}</span><br>
+                        <b>🛒 ${d.ket}</b>
+                    </div>
+                    <div class="flex-between" style="margin-bottom: 3px;">
+                        <span class="text-small">Uang Masuk <span style="color:#28a745; font-weight:bold;">(${nmMasuk})</span></span>
+                        <b class="text-green">+ Rp ${formatRupiah(d.masuk)}</b>
+                    </div>
+                    <div class="flex-between">
+                        <span class="text-small">Modal Keluar <span style="color:#dc3545; font-weight:bold;">(${nmModal})</span></span>
+                        <b class="text-red">- Rp ${formatRupiah(d.keluar)}</b>
+                    </div>
+                </div>`;
+            } else {
+                let nmDompet = "Sistem";
+                if(d.dId && d.dId !== 'none') { let dm = db.dompet.find(x => String(x.id) === String(d.dId)); if(dm) nmDompet = dm.nama; }
+                
+                return `
+                <div class="list-item" style="border-left: 4px solid ${d.tipe === 'IN' ? '#28a745' : '#dc3545'}; background: white; padding: 10px; margin-bottom: 8px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                    <div class="flex-between">
+                        <div>
+                            <span class="text-small">📅 ${formatTanggalIndo(d.tgl)}</span><br>
+                            <b>${d.ket}</b><br>
+                            <span class="text-small" style="color:#555;">Dompet: <b>${nmDompet}</b></span>
+                        </div>
+                        <div style="text-align: right;">
+                            <b class="${d.tipe === 'IN' ? 'text-green' : 'text-red'}">${d.tipe === 'IN' ? '+' : '-'} Rp ${formatRupiah(d.nominal)}</b>
+                        </div>
+                    </div>
+                </div>`;
+            }
+        }).join('') || '<div class="text-center text-small" style="padding: 20px;">Tidak ada pergerakan uang di tanggal tersebut.</div>';
+    }
+
+    // Point 2: render Riwayat Mutasi Dompet Pribadi & Kebaikan
+    let tabLogMutasi = 'semua';
+
+    function switchLogMutasiTab(tab) {
+        tabLogMutasi = tab;
+        ['semua', 'pribadi', 'kebaikan'].forEach(t => {
+            let el = document.getElementById('tab-log-' + t);
+            if(el) el.classList.toggle('active', t === tab);
+        });
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        renderLogMutasiDompet();
+    }
+
+    // Ambil daftar log sesuai tab aktif (terbaru di atas)
+    function ambilLogMutasiTampil() {
+        if(!db.logMutasiDompet) db.logMutasiDompet = [];
+        return db.logMutasiDompet.slice().reverse().filter(l => {
+            if(tabLogMutasi === 'semua') return true;
+            let d = db.dompet.find(x => String(x.id) === String(l.dompetId));
+            if(!d) return false;
+            return tabLogMutasi === 'pribadi' ? d.kategori === 'Pribadi' : d.kategori === 'Kebaikan';
+        });
+    }
+
+    function renderLogMutasiDompet() {
+        let container = document.getElementById('listLogMutasi');
+        if(!container) return;
+
+        let data = ambilLogMutasiTampil();
+
+        // Kelompokkan per tanggal (urutan tetap: terbaru di atas)
+        let grup = {};
+        let urutanTgl = [];
+        data.forEach(l => {
+            if(!grup[l.tanggal]) { grup[l.tanggal] = []; urutanTgl.push(l.tanggal); }
+            grup[l.tanggal].push(l);
+        });
+
+        let html = urutanTgl.map(tgl => {
+            let items = grup[tgl];
+            let masuk = items.filter(l => l.selisih > 0).reduce((s, l) => s + l.selisih, 0);
+            let keluar = items.filter(l => l.selisih < 0).reduce((s, l) => s + Math.abs(l.selisih), 0);
+
+            let baris = items.map(l => {
+                let naik = l.selisih >= 0;
+                return `<div class="list-item" style="background:#fff; border:1px solid #ddd; padding:8px 10px; border-radius:8px; margin-bottom:6px;">
+                    <div class="flex-between" style="align-items:flex-start;">
+                        <div style="display:flex; gap:8px; align-items:flex-start;">
+                            <input type="checkbox" class="check-log-mutasi" data-tgl="${tgl}" value="${l.id}" style="width:auto; margin:3px 0 0 0;" onchange="cekStatusPilihSemuaLog()">
+                            <div>
+                                <b>${l.namaDompet}</b><br>
+                                <span class="text-small" style="color:#888;">⏰ ${l.jam}</span>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <span class="${naik ? 'text-green' : 'text-red'}" style="font-weight:bold;">${naik ? '+' : '-'} Rp ${formatRupiah(Math.abs(l.selisih))}</span><br>
+                            <span class="text-small">Saldo jadi: Rp ${formatRupiah(l.saldoBaru)}</span><br>
+                            <button type="button" class="btn-outline" style="padding:2px 8px; font-size:10px; margin:4px 0 0 0; width:auto; border-color:#dc3545; color:#dc3545;" onclick="hapusLogMutasi('${l.id}')">🗑 Hapus</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            return `<div style="background:#e8f4fd; border-top:3px solid var(--primary); border-radius:8px 8px 0 0; padding:8px 10px; margin-top:12px; margin-bottom:6px;">
+                <div class="flex-between">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:bold; font-size:12px; cursor:pointer; margin:0;">
+                        <input type="checkbox" onchange="togglePilihTanggalLog('${tgl}', this.checked)" style="width:auto; margin:0;"> 📅 ${formatTanggalIndo(tgl)}
+                    </label>
+                    <span class="text-small">${items.length} perubahan</span>
+                </div>
+                <div style="font-size:11px; margin-top:4px;">
+                    <span class="text-green">Masuk: Rp ${formatRupiah(masuk)}</span> &nbsp;|&nbsp; <span class="text-red">Keluar: Rp ${formatRupiah(keluar)}</span>
+                </div>
+            </div>${baris}`;
+        }).join('');
+
+        container.innerHTML = html || '<div class="text-center text-small" style="padding:20px;">Belum ada mutasi tercatat.</div>';
+    }
+
+    function togglePilihSemuaLog() {
+        let chk = document.getElementById('checkSemuaLogMutasi').checked;
+        document.querySelectorAll('.check-log-mutasi').forEach(cb => cb.checked = chk);
+    }
+
+    function cekStatusPilihSemuaLog() {
+        let cb = document.querySelectorAll('.check-log-mutasi');
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = (cb.length > 0 && document.querySelectorAll('.check-log-mutasi:not(:checked)').length === 0);
+    }
+
+    function togglePilihTanggalLog(tgl, checked) {
+        document.querySelectorAll('.check-log-mutasi').forEach(cb => { if(cb.dataset.tgl === tgl) cb.checked = checked; });
+        cekStatusPilihSemuaLog();
+    }
+
+    function hapusLogMutasi(id) {
+        if(!confirm("Hapus catatan mutasi ini?\n(Catatan: Saldo dompet TIDAK berubah, hanya riwayatnya yang dihapus)")) return;
+        db.logMutasiDompet = (db.logMutasiDompet || []).filter(l => String(l.id) !== String(id));
+        simpanData(renderLogMutasiDompet);
+    }
+
+    function hapusLogMutasiTerpilih() {
+        let arr = Array.from(document.querySelectorAll('.check-log-mutasi:checked')).map(cb => String(cb.value));
+        if(arr.length === 0) return alert("Pilih minimal 1 catatan mutasi!");
+        if(!confirm(`Hapus ${arr.length} catatan mutasi terpilih?\n(Saldo dompet TIDAK berubah)`)) return;
+        db.logMutasiDompet = (db.logMutasiDompet || []).filter(l => !arr.includes(String(l.id)));
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        simpanData(renderLogMutasiDompet);
+    }
+
+    function hapusSemuaLogMutasi() {
+        if(!db.logMutasiDompet || db.logMutasiDompet.length === 0) return alert("Belum ada riwayat mutasi untuk dihapus!");
+        if(!confirm(`⚠️ PERINGATAN!\n\nSEMUA ${db.logMutasiDompet.length} catatan mutasi (Pribadi & Kebaikan) akan dihapus dan tidak bisa dikembalikan.\n\nSaldo dompet tidak berubah. Lanjutkan?`)) return;
+        db.logMutasiDompet = [];
+        let cs = document.getElementById('checkSemuaLogMutasi');
+        if(cs) cs.checked = false;
+        simpanData(renderLogMutasiDompet);
+    }
