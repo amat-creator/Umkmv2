@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amat-pro-v3';
+const CACHE_NAME = 'amat-pro-v4';
 const urlsToCache = [
   './',
   './index.html',
