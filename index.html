@@ -534,6 +534,14 @@
                 <input type="text" id="namaProduk" placeholder="Nama Produk / Jasa" required>
                 <label class="text-small">Pilih Kategori / Folder:</label>
                 <select id="produkKategoriId" style="background:#f0f8ff; font-weight:bold;"></select>
+                <div style="background:#f3e8ff; padding:10px; border-radius:8px; border:1px solid #d8b4fe; margin-top:10px;">
+                    <b class="text-small" style="color:#6b21a8;">📦 Stok (opsional)</b>
+                    <p class="text-small" style="margin:3px 0 6px;">Kosongkan kalau produk ini tanpa stok (misalnya paket data atau pulsa).</p>
+                    <div class="grid-2">
+                        <div><label class="text-small">Stok sekarang:</label><input type="text" inputmode="numeric" id="produkStok" placeholder="Kosong = tanpa stok"></div>
+                        <div><label class="text-small">Ingatkan di sisa:</label><input type="text" inputmode="numeric" id="produkStokMin" placeholder="Contoh: 5"></div>
+                    </div>
+                </div>
                 <div style="background: #eef2f5; padding: 10px; border-radius: 8px; border: 1px solid #d1e3f8; margin-top: 10px;">
                     <b class="text-small text-blue">👤 Jalur Utama (Kamu / amat):</b>
                     <div class="grid-2" style="margin-top: 5px;">
