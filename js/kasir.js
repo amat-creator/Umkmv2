@@ -32,6 +32,10 @@
 
             let isBaru = false, isUpdate = false;
             let existing = db.produk.find(p => p.nama.toLowerCase() === nmProd.toLowerCase());
+            let pesanStokMenipis = '';
+            if(existing && produkPakaiStok(existing) && Number(existing.stok) < qty) {
+                return alert(`⛔ Stok "${existing.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(existing.stok))}\nYang mau dijual: ${qty}\n\nTambah stok dulu lewat menu Produk (tombol ➕ Stok) kalau kamu baru kulakan.`);
+            }
 
             if(document.getElementById('kasirSimpanProduk').checked) {
                 if(!existing) {
@@ -84,6 +88,7 @@
                     sumber: sumberFinal,
                     diskon: diskonBarisIni 
                 };
+                if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; }
                 db.transaksi.push(tr);
                 if(stat !== 'Lunas') tambahUtangOtomatis(tr);
 
@@ -163,6 +168,11 @@
                 if(dMasukId !== 'none') { let dk = db.dompet.find(x => String(x.id) === String(dMasukId)); if(dk) dk.saldo += titipKembalian; }
             }
 
+            if(existing && produkPakaiStok(existing)) {
+                let sisaStok = Number(existing.stok), batas = Number(existing.stokMin) || 0;
+                if(sisaStok === 0) pesanStokMenipis = `📦 Stok "${existing.nama}" sekarang HABIS (0).`;
+                else if(batas > 0 && sisaStok <= batas) pesanStokMenipis = `📦 Stok "${existing.nama}" menipis: sisa ${sisaStok} (batas peringatan ${batas}).`;
+            }
             document.getElementById('kasirNamaProduk').value = ''; document.getElementById('kasirHargaModal').value = ''; document.getElementById('kasirHargaJual').value = ''; document.getElementById('kasirJumlah').value = '1';
             if(document.getElementById('kasirDiskon')) document.getElementById('kasirDiskon').value = '';
             if(document.getElementById('kasirBiayaAdmin')) document.getElementById('kasirBiayaAdmin').value = '';
@@ -172,6 +182,7 @@
             simpanData();
 
             let pesanAkhir = stat === 'Lunas' ? '✅ Lunas! Saldo masuk & modal terpotong.' : '📝 Masuk Kasbon! Modal terpotong.';
+            if(pesanStokMenipis) pesanAkhir += '\n\n' + pesanStokMenipis;
             if(diskon > 0) pesanAkhir += `\n(Diskon Rp ${formatRupiah(diskon)} berhasil diterapkan)`;
             if(adminVal > 0) pesanAkhir += `\n(Jasa Admin Rp ${formatRupiah(adminVal)} dipisah ke Jalur Dompet Admin)`;
             if(depositDipakai > 0) pesanAkhir += `\n(Potong Saldo Tabungan: -Rp ${formatRupiah(depositDipakai)})`;
@@ -243,9 +254,9 @@
 }
     function togglePilihSemuaTransaksi() { let chk = document.getElementById('checkSemuaTransaksi').checked; document.querySelectorAll('.check-transaksi-beranda').forEach(cb => cb.checked = chk); }
     function togglePilihSemuaTransaksiRiwayat() { let chk = document.getElementById('checkSemuaTransaksiRiwayat').checked; document.querySelectorAll('.check-transaksi-riwayat').forEach(cb => cb.checked = chk); }
-    function hapusTransaksiTerpilih() { let arr = Array.from(document.querySelectorAll('.check-transaksi-beranda:checked')).map(cb => String(cb.value)); if(arr.length===0) return alert("Centang barisnya!"); if(confirm(`Hapus ${arr.length} baris?`)) { arr.forEach(id => hapusDariUtangOtomatis(id)); db.transaksi = db.transaksi.filter(t => !arr.includes(String(t.id))); document.getElementById('checkSemuaTransaksi').checked=false; simpanData(); } }
-    function hapusTransaksiTerpilihRiwayat() { let arr = Array.from(document.querySelectorAll('.check-transaksi-riwayat:checked')).map(cb => String(cb.value)); if(arr.length===0) return alert("Centang barisnya!"); if(confirm(`Hapus ${arr.length} baris?`)) { arr.forEach(id => hapusDariUtangOtomatis(id)); db.transaksi = db.transaksi.filter(t => !arr.includes(String(t.id))); document.getElementById('checkSemuaTransaksiRiwayat').checked=false; simpanData(); } }
-    function hapusTransaksi(id) { if(confirm("Yakin menghapus?")) { hapusDariUtangOtomatis(id); db.transaksi = db.transaksi.filter(t => String(t.id) !== String(id)); simpanData(); } }
+    function hapusTransaksiTerpilih() { let arr = Array.from(document.querySelectorAll('.check-transaksi-beranda:checked')).map(cb => String(cb.value)); if(arr.length===0) return alert("Centang barisnya!"); if(confirm(`Hapus ${arr.length} baris?`)) { arr.forEach(id => { kembalikanStokByTransId(id); hapusDariUtangOtomatis(id); }); db.transaksi = db.transaksi.filter(t => !arr.includes(String(t.id))); document.getElementById('checkSemuaTransaksi').checked=false; simpanData(); } }
+    function hapusTransaksiTerpilihRiwayat() { let arr = Array.from(document.querySelectorAll('.check-transaksi-riwayat:checked')).map(cb => String(cb.value)); if(arr.length===0) return alert("Centang barisnya!"); if(confirm(`Hapus ${arr.length} baris?`)) { arr.forEach(id => { kembalikanStokByTransId(id); hapusDariUtangOtomatis(id); }); db.transaksi = db.transaksi.filter(t => !arr.includes(String(t.id))); document.getElementById('checkSemuaTransaksiRiwayat').checked=false; simpanData(); } }
+    function hapusTransaksi(id) { if(confirm("Yakin menghapus?")) { kembalikanStokByTransId(id); hapusDariUtangOtomatis(id); db.transaksi = db.transaksi.filter(t => String(t.id) !== String(id)); simpanData(); } }
 
     // (Fungsi cetakStrukDariRiwayat dipindah ke struk.js)
 

@@ -33,6 +33,16 @@
     function lolosSumberUtang(u) { let f = db.filterSumber || 'semua'; return f === 'semua' || sumberUtang(u) === f; }
     function sisaUtangNominal(u) { return (Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c)=>a+(Number(c.nominal)||0),0) : 0); }
 
+    // ===== STOK (opsional per produk): p.stok = angka, kosong/null = tanpa stok =====
+    function produkPakaiStok(p) { return !!p && p.stok !== null && p.stok !== undefined && p.stok !== '' && !isNaN(Number(p.stok)); }
+    function kembalikanStokByTransId(transId) {
+        let t = db.transaksi.find(x => String(x.id) === String(transId));
+        if(!t || !t.stokProdukId) return;
+        let p = db.produk.find(x => String(x.id) === String(t.stokProdukId));
+        if(produkPakaiStok(p)) p.stok = Number(p.stok) + (Number(t.stokQty) || 0);
+        t.stokProdukId = null;
+    }
+
     function ubahFilterSumber(v) {
         db.filterSumber = v;
         sinkronFilterSumber();

@@ -94,7 +94,7 @@
             if(prods.length > 0) {
                 html += `<div class="kat-folder" onclick="toggleKatFolder('${kat.id}')">📁 ${kat.nama} <span style="background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:15px; font-size:11px;">${prods.length} Produk</span></div>`;
                 html += `<div id="kat-konten-${kat.id}" class="kat-content ${kw !== '' ? 'active' : ''}">`;
-                html += prods.map(p => `<div class="list-item flex-between" style="align-items: flex-start; background:#fff; padding:10px; border-radius:6px; border:1px solid #ddd; margin-bottom:5px;"><div style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" class="check-produk" value="${p.id}" style="width:auto; margin-top:4px;" onchange="cekStatusPilihSemua()"><div><b>${p.nama}</b><br><span class="text-small">Modal: Rp ${formatRupiah(p.modal)} | Jual: Rp ${formatRupiah(p.harga)}</span></div></div><div style="display:flex; flex-direction:column; gap:5px;"><button type="button" class="btn-outline" style="width:auto; padding:4px 10px; margin:0; font-size:11px;" onclick="editProduk('${p.id}')">Edit</button><button type="button" class="btn-red" style="width:auto; padding:4px 10px; margin:0; font-size:11px;" onclick="hapusProduk('${p.id}')">Hapus</button></div></div>`).join('');
+                html += prods.map(p => `<div class="list-item flex-between" style="align-items: flex-start; background:#fff; padding:10px; border-radius:6px; border:1px solid #ddd; margin-bottom:5px;"><div style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" class="check-produk" value="${p.id}" style="width:auto; margin-top:4px;" onchange="cekStatusPilihSemua()"><div><b>${p.nama}</b><br><span class="text-small">Modal: Rp ${formatRupiah(p.modal)} | Jual: Rp ${formatRupiah(p.harga)}</span>${produkPakaiStok(p) ? `<br><span style="font-size:11px; font-weight:bold; padding:2px 7px; border-radius:10px; background:${Number(p.stok) < 0 ? '#f8d7da' : (Number(p.stok) === 0 || (p.stokMin > 0 && Number(p.stok) <= p.stokMin)) ? '#fff3cd' : '#e8f5e9'}; color:${Number(p.stok) < 0 ? '#721c24' : (Number(p.stok) === 0 || (p.stokMin > 0 && Number(p.stok) <= p.stokMin)) ? '#856404' : '#155724'};">📦 Stok: ${Number(p.stok)}${Number(p.stok) < 0 ? ' (MINUS)' : Number(p.stok) === 0 ? ' (HABIS)' : (p.stokMin > 0 && Number(p.stok) <= p.stokMin) ? ' (menipis)' : ''}</span>` : ''}</div></div><div style="display:flex; flex-direction:column; gap:5px;">${produkPakaiStok(p) ? `<button type="button" class="btn-green" style="width:auto; padding:4px 10px; margin:0; font-size:11px;" onclick="tambahStokProduk('${p.id}')">➕ Stok</button>` : ''}<button type="button" class="btn-outline" style="width:auto; padding:4px 10px; margin:0; font-size:11px;" onclick="editProduk('${p.id}')">Edit</button><button type="button" class="btn-red" style="width:auto; padding:4px 10px; margin:0; font-size:11px;" onclick="hapusProduk('${p.id}')">Hapus</button></div></div>`).join('');
                 html += `</div>`;
             }
         });
@@ -116,13 +116,17 @@
             let dModalRes = document.getElementById('produkDompetModalReseller') ? document.getElementById('produkDompetModalReseller').value : 'none';
             let dMasukRes = document.getElementById('produkDompetMasukReseller') ? document.getElementById('produkDompetMasukReseller').value : 'none';
             let idEdit = document.getElementById('editProdukId').value; 
+            let stokTxt = (document.getElementById('produkStok') || {value:''}).value.trim();
+            let stokVal = (stokTxt === '' || isNaN(parseInt(stokTxt))) ? null : parseInt(stokTxt);
+            let stokMinTxt = (document.getElementById('produkStokMin') || {value:''}).value.trim();
+            let stokMinVal = (stokMinTxt === '' || isNaN(parseInt(stokMinTxt))) ? 0 : parseInt(stokMinTxt);
             
             if(!nama) return alert("Isi nama produk!");
             if(idEdit !== "") { 
                 let p = db.produk.find(x => String(x.id) === String(idEdit)); 
-                if(p) { p.nama=nama; p.kategoriId=katId; p.modal=m; p.harga=j; p.modalReseller=mr; p.hargaReseller=hr; p.dompetModal=dModal; p.dompetMasuk=dMasuk; p.dompetModalReseller=dModalRes; p.dompetMasukReseller=dMasukRes; } 
+                if(p) { p.nama=nama; p.kategoriId=katId; p.modal=m; p.harga=j; p.modalReseller=mr; p.hargaReseller=hr; p.dompetModal=dModal; p.dompetMasuk=dMasuk; p.dompetModalReseller=dModalRes; p.dompetMasukReseller=dMasukRes; p.stok=stokVal; p.stokMin=stokMinVal; } 
             } else { 
-                db.produk.push({ id: Date.now(), nama: nama, kategoriId: katId, modal: m, harga: j, modalReseller: mr, hargaReseller: hr, dompetModal: dModal, dompetMasuk: dMasuk, dompetModalReseller: dModalRes, dompetMasukReseller: dMasukRes, jenis: 'Digital' }); 
+                db.produk.push({ id: Date.now(), nama: nama, kategoriId: katId, modal: m, harga: j, modalReseller: mr, hargaReseller: hr, dompetModal: dModal, dompetMasuk: dMasuk, dompetModalReseller: dModalRes, dompetMasukReseller: dMasukRes, jenis: 'Digital', stok: stokVal, stokMin: stokMinVal }); 
             } 
             batalEditProduk(); simpanData(); 
         } catch(err) { alert("Error: " + err.message); }
@@ -140,6 +144,8 @@
             if(p.dompetMasuk) document.getElementById('produkDompetMasuk').value = p.dompetMasuk;
             if(p.dompetModalReseller && document.getElementById('produkDompetModalReseller')) document.getElementById('produkDompetModalReseller').value = p.dompetModalReseller;
             if(p.dompetMasukReseller && document.getElementById('produkDompetMasukReseller')) document.getElementById('produkDompetMasukReseller').value = p.dompetMasukReseller;
+            if(document.getElementById('produkStok')) document.getElementById('produkStok').value = produkPakaiStok(p) ? p.stok : '';
+            if(document.getElementById('produkStokMin')) document.getElementById('produkStokMin').value = p.stokMin ? p.stokMin : '';
             document.getElementById('judulFormProduk').innerText = "Edit Produk"; 
             document.getElementById('btnSubmitProduk').innerText = "Simpan Perubahan"; 
             document.getElementById('btnSubmitProduk').classList.add('btn-green'); 
@@ -158,6 +164,8 @@
         document.getElementById('produkDompetMasuk').value = 'none';
         if(document.getElementById('produkDompetModalReseller')) document.getElementById('produkDompetModalReseller').value = 'none';
         if(document.getElementById('produkDompetMasukReseller')) document.getElementById('produkDompetMasukReseller').value = 'none';
+        if(document.getElementById('produkStok')) document.getElementById('produkStok').value = '';
+        if(document.getElementById('produkStokMin')) document.getElementById('produkStokMin').value = '';
         document.getElementById('judulFormProduk').innerText = "Tambah Produk Baru"; 
         document.getElementById('btnSubmitProduk').innerText = "Tambah Produk"; 
         document.getElementById('btnSubmitProduk').classList.remove('btn-green'); 
@@ -167,3 +175,16 @@
     function togglePilihSemuaProduk() { let chk = document.getElementById('checkSemuaProduk').checked; document.querySelectorAll('.check-produk').forEach(cb => cb.checked = chk); }
     function cekStatusPilihSemua() { let cb = document.querySelectorAll('.check-produk'); if(document.getElementById('checkSemuaProduk')) document.getElementById('checkSemuaProduk').checked = (cb.length > 0 && document.querySelectorAll('.check-produk:not(:checked)').length === 0); }
     function hapusProdukTerpilih() { let arr = Array.from(document.querySelectorAll('.check-produk:checked')).map(cb => String(cb.value)); if(arr.length===0) return alert("Pilih minimal 1!"); if(confirm(`Hapus ${arr.length} produk?`)) { db.produk = db.produk.filter(p => !arr.includes(String(p.id))); if(document.getElementById('checkSemuaProduk')) document.getElementById('checkSemuaProduk').checked = false; simpanData(); } }
+
+    // Tambah stok saat kulakan (hanya mengubah jumlah stok, tidak menyentuh dompet)
+    function tambahStokProduk(id) {
+        let p = db.produk.find(x => String(x.id) === String(id));
+        if(!p || !produkPakaiStok(p)) return;
+        let jawab = prompt(`Tambah stok "${p.nama}"\nStok sekarang: ${Number(p.stok)}\n\nMasukkan jumlah barang yang baru masuk:`, '');
+        if(jawab === null) return;
+        let n = parseInt(String(jawab).replace(/\D/g, ''));
+        if(!n || n < 1) return alert("Jumlah tidak valid.");
+        p.stok = Number(p.stok) + n;
+        simpanData();
+        alert(`✅ Stok "${p.nama}" sekarang ${p.stok}.`);
+    }

@@ -237,7 +237,7 @@
         u.rincianBarang.splice(idx, 1);
         u.nominal = (Number(u.nominal) || 0) - nomHapus;
         
-        if(transId) { db.transaksi = db.transaksi.filter(t => String(t.id) !== String(transId)); }
+        if(transId) { kembalikanStokByTransId(transId); db.transaksi = db.transaksi.filter(t => String(t.id) !== String(transId)); }
         if(u.rincianBarang.length === 0 && u.nominal <= 0) { db.utang = db.utang.filter(x => String(x.id) !== String(idUtang)); }
         simpanData();
     }
@@ -317,6 +317,7 @@
                                 if(dm) dm.saldo += t.modal;
                             }
                             // Hapus transaksi aslinya dari Riwayat
+                            kembalikanStokByTransId(r.transId);
                             db.transaksi = db.transaksi.filter(tx => String(tx.id) !== String(r.transId));
                         }
                     }
@@ -1521,6 +1522,7 @@ function togglePilihSemuaKasbon() {
                                         let dm = db.dompet.find(x => String(x.id) === String(t.dompetModal));
                                         if(dm) dm.saldo += t.modal;
                                     }
+                                    kembalikanStokByTransId(r.transId);
                                     db.transaksi = db.transaksi.filter(tx => String(tx.id) !== String(r.transId));
                                 }
                             }
