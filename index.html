@@ -542,6 +542,14 @@
                         <div><label class="text-small">Ingatkan di sisa:</label><input type="text" inputmode="numeric" id="produkStokMin" placeholder="Contoh: 5"></div>
                     </div>
                 </div>
+                <div style="background:#e0f2fe; padding:10px; border-radius:8px; border:1px solid #7dd3fc; margin-top:10px;">
+                    <b class="text-small" style="color:#075985;">🤝 Barang Titipan (opsional)</b>
+                    <p class="text-small" style="margin:3px 0 6px;">Isi nama pemilik kalau ini barang titipan orang lain. Kolom <b>Modal</b> di bawah diisi dengan <b>harga setoran ke pemilik</b>. Modal titipan tidak memotong dompet.</p>
+                    <div class="grid-2">
+                        <div><label class="text-small">Titipan dari:</label><input type="text" id="produkTitipan" placeholder="Kosong = barang sendiri"></div>
+                        <div><label class="text-small">Jalur:</label><select id="produkTitipanSumber"><option value="Pribadi">💼 Jualan Pribadi</option><option value="PPOB">🏢 PPOB</option></select></div>
+                    </div>
+                </div>
                 <div style="background: #eef2f5; padding: 10px; border-radius: 8px; border: 1px solid #d1e3f8; margin-top: 10px;">
                     <b class="text-small text-blue">👤 Jalur Utama (Kamu / amat):</b>
                     <div class="grid-2" style="margin-top: 5px;">
@@ -646,6 +654,7 @@
 
             <input type="text" id="cariKasbonInput" placeholder="🔍 Cari nama pelanggan..." oninput="renderKasbonList()" style="background:#f0f8ff;">
             <div id="listUtang"></div>
+            <div id="kartuTitipan"></div>
         </div>
     </div>
 
