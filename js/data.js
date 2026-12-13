@@ -365,3 +365,43 @@ function salinBackupJSON() {
         };
         reader.readAsText(file);
     }
+
+    // ==========================================
+    // RESET SEMUA DATA (dengan cadangan otomatis)
+    // Dompet tetap ada tapi saldo 0. Tema, struk, template WA, dll tidak ikut terhapus.
+    // ==========================================
+    function resetSemuaData() {
+        let el = document.getElementById('inputKonfirmasiReset');
+        if(!el || el.value.trim() !== 'RESET') return alert("Ketik kata RESET dulu untuk melanjutkan.");
+
+        // 1. Cadangan WAJIB: kalau gagal dibuat, reset dibatalkan
+        try {
+            let dataLokal = localStorage.getItem('sistemUMKMPro');
+            if(!dataLokal) return alert("Belum ada data tersimpan, tidak ada yang perlu direset.");
+            let blob = new Blob([dataLokal], {type: "application/json"});
+            let url = URL.createObjectURL(blob);
+            let a = document.createElement('a');
+            a.href = url;
+            let n = new Date();
+            a.download = `Backup_SebelumReset_${n.toISOString().slice(0,10)}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        } catch(err) {
+            return alert("❌ Cadangan gagal dibuat, reset DIBATALKAN. Data kamu aman. (" + err.message + ")");
+        }
+
+        if(!confirm("File cadangan sudah diunduh.\n\nCek dulu file Backup_SebelumReset di HP-mu.\nLanjut hapus SEMUA data sekarang?")) return;
+
+        // 2. Hapus data
+        db.transaksi = []; db.utang = []; db.pengeluaran = []; db.pemasukan = [];
+        db.catatan = []; db.produk = []; db.pelanggan = [];
+        db.mutasiManual = []; db.logMutasiDompet = []; db.jadwal = [];
+        db.kategoriProduk = [{ id: 'umum', nama: 'Tanpa Kategori (Umum)' }];
+        db.dompet.forEach(d => { d.saldo = 0; d.pecahan = []; });
+        _saldoSnapshotDompet = {};
+        db.dompet.forEach(d => { _saldoSnapshotDompet[String(d.id)] = 0; });
+
+        simpanData();
+        el.value = '';
+        alert("✅ Semua data sudah direset. Aplikasi akan dimuat ulang.\nUntuk memulihkan, pakai file Backup_SebelumReset tadi lewat 'Pulihkan Data dari File'.");
+        location.reload();
+    }
