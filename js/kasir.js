@@ -22,6 +22,8 @@
             let elDompetMasuk = document.getElementById('kasirDompetMasuk');
             let dModalId = elDompetModal ? elDompetModal.value : 'none';
             let dMasukId = elDompetMasuk ? elDompetMasuk.value : 'none';
+            let pilihSumber = document.getElementById('kasirSumber') ? document.getElementById('kasirSumber').value : 'auto';
+            let sumberFinal = (pilihSumber === 'PPOB' || pilihSumber === 'Pribadi') ? pilihSumber : sumberOtomatis(dMasukId, dModalId);
 
             if(!tgl) return alert("Pilih tanggal transaksi!");
             if(!nmProd) return alert("Nama produk tidak boleh kosong!");
@@ -79,6 +81,7 @@
                     dompetMasuk: dMasukId, 
                     dompetAdmin: dAdminId, 
                     admin: adminBarisIni,
+                    sumber: sumberFinal,
                     diskon: diskonBarisIni 
                 };
                 db.transaksi.push(tr);
@@ -135,7 +138,7 @@
                     
                     // JIKA NGASBON: Langsung catat pembayaran cicilan ke Kasbon yang baru terbuat!
                     if(stat === 'Piutang') {
-                        let utangBaru = db.utang.find(u => u.nama === nmPel && u.jenis === 'Piutang' && u.status !== 'Lunas');
+                        let utangBaru = db.utang.find(u => u.nama === nmPel && u.jenis === 'Piutang' && u.status !== 'Lunas' && sumberUtang(u) === sumberFinal);
                         if(utangBaru) {
                             if(!utangBaru.cicilan) utangBaru.cicilan = [];
                             utangBaru.cicilan.push({ id: Date.now()+Math.random(), tanggal: tgl, hari: getNamaHari(tgl), nominal: depositDipakai, keterangan: "Potong Otomatis dr Tabungan" });
@@ -185,6 +188,7 @@
         let kw = el ? el.value.toLowerCase().trim() : "";
 
         let dataFilter = db.transaksi.filter(t => {
+            if (!lolosSumber(t)) return false;
             if (!kw) return true;
             let pembeli = (t.pembeli || "").toLowerCase();
             let produk = (t.namaProduk || "").toLowerCase();
@@ -215,6 +219,7 @@
             t.status = document.getElementById('editTransStatus').value; 
             t.dompetModal = document.getElementById('editTransDompetModal').value;
             t.dompetMasuk = document.getElementById('editTransDompetMasuk').value;
+            if(document.getElementById('editTransSumber')) t.sumber = document.getElementById('editTransSumber').value;
 
             if(t.dompetModal !== 'none') { let dm = db.dompet.find(x => String(x.id) === String(t.dompetModal)); if(dm) dm.saldo -= t.modal; }
             if(t.status === 'Lunas' && t.dompetMasuk !== 'none') { let dk = db.dompet.find(x => String(x.id) === String(t.dompetMasuk)); if(dk) dk.saldo += t.total; }
@@ -264,6 +269,7 @@
         document.getElementById('editTransStatus').value = t.status; 
         if(t.dompetModal) document.getElementById('editTransDompetModal').value = t.dompetModal; 
         if(t.dompetMasuk) document.getElementById('editTransDompetMasuk').value = t.dompetMasuk; 
+        if(document.getElementById('editTransSumber')) document.getElementById('editTransSumber').value = sumberTrans(t);
         document.getElementById('modal-edit-transaksi').classList.add('active'); 
     }
 
@@ -276,6 +282,8 @@ function renderDaftarTransaksiBeranda() {
     
     let data = db.transaksi.filter(t => {
         if(t.status !== 'Lunas') return false; 
+        if(!lolosSumber(t)) return false;
+
         if(filterSaatIni==='harian') return t.tanggal===tglH; 
         if(filterSaatIni==='mingguan') return t.tanggal>=tglM&&t.tanggal<=tglH; 
         if(filterSaatIni==='bulanan') return t.tanggal.startsWith(blnI); 
@@ -286,7 +294,7 @@ function renderDaftarTransaksiBeranda() {
     
     // --- MESIN KALKULATOR DINAMIS ---
     let oh = 0, lh = 0;
-    db.transaksi.forEach(t => { if(t.status === 'Lunas' && t.tanggal === tglH) { oh += t.total; lh += t.untung; } });
+    db.transaksi.forEach(t => { if(t.status === 'Lunas' && lolosSumber(t) && t.tanggal === tglH) { oh += t.total; lh += t.untung; } });
     
     let od = 0, ld = 0;
     data.forEach(t => { od += t.total; ld += t.untung; });
@@ -348,7 +356,7 @@ function renderDaftarTransaksiBeranda() {
         if(t.dompetMasuk && t.dompetMasuk !== 'none') { let d = db.dompet.find(x => String(x.id) === String(t.dompetMasuk)); if(d) nmDompetMasuk = d.nama; }
 
         return `<tr><td class="text-center"><input type="checkbox" class="${sc}" value="${t.id}" style="margin:0;"></td>
-        <td><b>${t.pembeli}</b><br><span style="font-size:10px;">${t.status==='Lunas'?'<span class="text-green">Lunas</span>':'<span class="text-red">Ngasbon</span>'}</span></td>
+        <td><b>${t.pembeli}</b><br><span style="font-size:10px;">${t.status==='Lunas'?'<span class="text-green">Lunas</span>':'<span class="text-red">Ngasbon</span>'}${sumberTrans(t)==='Pribadi' ? ' <span style="font-size:9px; background:#fff3cd; padding:1px 6px; border-radius:8px; color:#856404;">💼 Pribadi</span>' : ''}</span></td>
         <td>${t.namaProduk} (x${t.jumlah})</td>
         <td class="text-right">Rp ${formatRupiah(t.modal)}<br><span style="font-size:9px; color:#dc3545; display:block;">Keluar: ${nmDompetModal}</span></td>
         <td class="text-right text-blue" style="font-weight:bold;">Rp ${formatRupiah(t.total)}<br><span style="font-size:9px; color:#28a745; display:block; font-weight:normal;">Masuk: ${nmDompetMasuk}</span></td>

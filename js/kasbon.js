@@ -15,12 +15,15 @@
             if(n <= 0) return alert("Silakan isi nominal uangnya terlebih dahulu!");
             if(!ket) return alert("Keterangan wajib diisi biar tidak lupa!");
 
-            let ex = db.utang.find(u => u.nama === nmUtang && u.jenis === j && u.status !== 'Lunas');
+            // Jalur kasbon manual (hanya untuk Piutang): pilihan manual, atau otomatis dari dompet
+            let pilihSumberU = (document.getElementById('utangSumber') || {}).value || 'auto';
+            let sumberU = (pilihSumberU === 'PPOB' || pilihSumberU === 'Pribadi') ? pilihSumberU : sumberDompet(dId);
+            let ex = db.utang.find(u => u.nama === nmUtang && u.jenis === j && u.status !== 'Lunas' && (j !== 'Piutang' || sumberUtang(u) === sumberU));
             // Sistem sekarang merekam keterangan yang kamu ketik, bukan lagi "Pinjaman/Manual"
             let r = { transId: null, tanggal: ambilTanggal(), hari: getNamaHari(ambilTanggal()), produk: ket, nominal: n };
             
             if(ex) { ex.nominal = (Number(ex.nominal) || 0) + n; if(!ex.rincianBarang) ex.rincianBarang=[]; ex.rincianBarang.push(r); } 
-            else { db.utang.push({ id: Date.now(), transId: null, jenis: j, nama: nmUtang, namaProduk: "Manual", nominal: n, status: 'Belum Lunas', cicilan: [], rincianBarang: [r], dompetId: dId }); }
+            else { db.utang.push({ id: Date.now(), transId: null, jenis: j, nama: nmUtang, namaProduk: "Manual", nominal: n, status: 'Belum Lunas', cicilan: [], rincianBarang: [r], dompetId: dId, sumber: (j === 'Piutang' ? sumberU : undefined) }); }
             
             if(dId && dId !== 'none') {
                 let d = db.dompet.find(x => String(x.id) === String(dId));
@@ -42,7 +45,7 @@
 
     function renderKasbonList() {
         // --- Hitung Ringkasan Kasbon & Tabungan Secara Real-Time ---
-        let totPiutang = db.utang.filter(u => u.jenis === 'Piutang' && u.status !== 'Lunas').reduce((s, u) => s + ((Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c) => a+(Number(c.nominal)||0), 0) : 0)), 0);
+        let totPiutang = db.utang.filter(u => u.jenis === 'Piutang' && u.status !== 'Lunas' && lolosSumberUtang(u)).reduce((s, u) => s + ((Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c) => a+(Number(c.nominal)||0), 0) : 0)), 0);
         let totTabungan = db.utang.filter(u => u.jenis === 'Utang' && u.status !== 'Lunas').reduce((s, u) => s + ((Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c) => a+(Number(c.nominal)||0), 0) : 0)), 0);
         
         let elInfoPiutang = document.getElementById('infoTotalPiutangKasbon');
@@ -53,8 +56,11 @@
 
         let kw = (document.getElementById('cariKasbonInput') || {}).value || ""; kw = kw.toLowerCase();
         let filterUtang = db.utang.filter(u => {
-            if (kasbonTabAktif === 'Lunas') return u.status === 'Lunas' && u.nama.toLowerCase().includes(kw);
-            return u.status !== 'Lunas' && u.jenis === kasbonTabAktif && u.nama.toLowerCase().includes(kw);
+            // Tabungan (jenis Utang) = uang titipan pelanggan, tidak dipisah jalur.
+            // Piutang (kasbon) dan riwayat lunas ikut filter jalur.
+            let ikutJalur = (u.jenis === 'Utang') ? true : lolosSumberUtang(u);
+            if (kasbonTabAktif === 'Lunas') return u.status === 'Lunas' && ikutJalur && u.nama.toLowerCase().includes(kw);
+            return u.status !== 'Lunas' && u.jenis === kasbonTabAktif && ikutJalur && u.nama.toLowerCase().includes(kw);
         });
 
         // Tombol Tambah khusus Tabungan
@@ -140,7 +146,7 @@
                     <div style="display:flex; gap:10px; align-items:flex-start;">
                         <input type="checkbox" class="check-kasbon" value="${u.id}" style="width:auto; margin-top:4px;" onchange="cekStatusPilihSemuaKasbon(); event.stopPropagation();">
                         <div onclick="toggleAccordionUtang('${u.id}')" style="cursor:pointer;">
-                            <b style="font-size:15px;">${u.nama}</b><br>
+                            <b style="font-size:15px;">${u.nama}</b>${(u.jenis==='Piutang' && sumberUtang(u)==='Pribadi') ? ' <span style="background:#fff3cd; color:#856404; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:bold;">💼 Pribadi</span>' : ''}<br>
                             <span class="text-small">Total Tagihan: Rp ${formatRupiah(u.nominal)}</span><br>
                             ${infoSisa}
                         </div>
@@ -254,7 +260,7 @@
                         td.tanggal = tglLunas; // Ubah tanggal transaksi aslinya
                     }
                 } else if(u.jenis === 'Piutang') { 
-                    db.transaksi.push({ id: Date.now() + Math.random(), tanggal: tglLunas, namaProduk: r.produk || u.namaProduk || 'Pelunasan Kasbon', jumlah: 1, modal: 0, total: r.nominal, untung: r.nominal, status: 'Lunas', pembeli: u.nama, dompetMasuk: u.dompetId || 'none' }); 
+                    db.transaksi.push({ id: Date.now() + Math.random(), tanggal: tglLunas, namaProduk: r.produk || u.namaProduk || 'Pelunasan Kasbon', jumlah: 1, modal: 0, total: r.nominal, untung: r.nominal, status: 'Lunas', pembeli: u.nama, dompetMasuk: u.dompetId || 'none', sumber: sumberUtang(u) }); 
                 } 
             }); 
         } 
@@ -1064,7 +1070,8 @@ function eksekusiSimpanCicilan(e) {
                                 untung: untungBagian, 
                                 status: 'Lunas',
                                 pembeli: u.nama,
-                                dompetMasuk: dMasuk || 'none'
+                                dompetMasuk: dMasuk || 'none',
+                                sumber: sumberTrans(td)
                             });
                         }
                     }
@@ -1098,7 +1105,8 @@ function eksekusiSimpanCicilan(e) {
                             pembeli: u.nama,
                             dompetMasuk:
                                 u.dompetId ||
-                                'none'
+                                'none',
+                            sumber: sumberUtang(u)
                         });
                     }
 
@@ -1380,7 +1388,7 @@ function eksekusiSimpanCicilan(e) {
     }
 
     function tambahUtangOtomatis(t) { 
-        let existing = db.utang.find(u => u.nama === t.pembeli && u.jenis === 'Piutang' && u.status !== 'Lunas'); 
+        let sumT = sumberTrans(t); let existing = db.utang.find(u => u.nama === t.pembeli && u.jenis === 'Piutang' && u.status !== 'Lunas' && sumberUtang(u) === sumT); 
         let rincian = { transId: t.id, tanggal: t.tanggal, hari: getNamaHari(t.tanggal), produk: t.namaProduk, nominal: t.total }; 
         
         if(existing) { 
@@ -1389,7 +1397,7 @@ function eksekusiSimpanCicilan(e) {
             existing.rincianBarang.push(rincian); 
         } else { 
             // Tambahin "dompetId: t.dompetMasuk" biar sistem ingat uangnya harus masuk ke dompet mana saat lunas
-            db.utang.push({ id: Date.now(), transId: null, jenis: 'Piutang', nama: t.pembeli, namaProduk: "Multiple", nominal: t.total, status: 'Belum Lunas', cicilan: [], rincianBarang: [rincian], dompetId: t.dompetMasuk || 'none' }); 
+            db.utang.push({ id: Date.now() + Math.random(), transId: null, jenis: 'Piutang', nama: t.pembeli, namaProduk: "Multiple", nominal: t.total, status: 'Belum Lunas', cicilan: [], rincianBarang: [rincian], dompetId: t.dompetMasuk || 'none', sumber: sumT }); 
         } 
     }
     function hapusDariUtangOtomatis(transId) { db.utang.forEach(u => { if(u.rincianBarang) { let idx = u.rincianBarang.findIndex(r => String(r.transId) === String(transId)); if(idx > -1) { u.nominal -= u.rincianBarang[idx].nominal; u.rincianBarang.splice(idx, 1); } } }); db.utang = db.utang.filter(u => (u.rincianBarang && u.rincianBarang.length > 0) || u.nominal > 0); }

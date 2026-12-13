@@ -12,6 +12,37 @@
     let _saldoSnapshotDompet = {}; // Buat ngelacak perubahan saldo Dompet Pribadi & Kebaikan
     let modePencarian = ''; 
 
+    // ===== JALUR TRANSAKSI: PPOB (perusahaan) atau Pribadi =====
+    // Transaksi lama tanpa penanda dianggap PPOB.
+    function sumberTrans(t) { return (t && t.sumber === 'Pribadi') ? 'Pribadi' : 'PPOB'; }
+    function sumberDompet(dId) {
+        let d = db.dompet.find(x => String(x.id) === String(dId));
+        return (d && d.kategori === 'Pribadi') ? 'Pribadi' : 'PPOB';
+    }
+    // Otomatis: jika dompet masuk atau dompet modal berkategori Pribadi, transaksi dianggap Pribadi
+    function sumberOtomatis(dMasukId, dModalId) {
+        return (sumberDompet(dMasukId) === 'Pribadi' || sumberDompet(dModalId) === 'Pribadi') ? 'Pribadi' : 'PPOB';
+    }
+    function lolosSumber(t) { let f = db.filterSumber || 'semua'; return f === 'semua' || sumberTrans(t) === f; }
+    function lolosSumberDompet(dId) { let f = db.filterSumber || 'semua'; return f === 'semua' || sumberDompet(dId) === f; }
+    function sinkronFilterSumber() {
+        document.querySelectorAll('.selFilterSumber').forEach(el => { el.value = db.filterSumber || 'semua'; });
+    }
+    // Jalur untuk kasbon (Piutang). Kasbon lama tanpa tanda dianggap PPOB.
+    function sumberUtang(u) { return (u && u.sumber === 'Pribadi') ? 'Pribadi' : 'PPOB'; }
+    function lolosSumberUtang(u) { let f = db.filterSumber || 'semua'; return f === 'semua' || sumberUtang(u) === f; }
+    function sisaUtangNominal(u) { return (Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c)=>a+(Number(c.nominal)||0),0) : 0); }
+
+    function ubahFilterSumber(v) {
+        db.filterSumber = v;
+        sinkronFilterSumber();
+        simpanData();
+        try { renderGrafik(); } catch(e) {}
+        try { updateLabaAlokasi(); } catch(e) {}
+        try { renderAnalisaKategori(); } catch(e) {}
+        try { renderKasbonList(); } catch(e) {}
+    }
+
     let tempPesanWA = ""; 
     let idDompetAktif = null;
     let kasbonTabAktif = 'Piutang'; 
@@ -103,6 +134,8 @@
         filterSaatIni = db.filterRiwayat;
         document.getElementById('filterWaktuBeranda').value = db.filterRiwayat;
         document.getElementById('periodeAlokasi').value = db.filterAlokasi;
+        if(!db.filterSumber) db.filterSumber = 'semua';
+        sinkronFilterSumber();
         if(db.filterRiwayat === 'custom') { 
             document.getElementById('wadahFilterCustom').style.display = 'block'; 
             if(db.filterRiwayatCustom) { document.getElementById('tglMulaiCustom').value = db.filterRiwayatCustom.mulai; document.getElementById('tglAkhirCustom').value = db.filterRiwayatCustom.akhir; }

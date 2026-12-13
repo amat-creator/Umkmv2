@@ -15,6 +15,7 @@
             
             dataArr = db.transaksi.filter(t => {
                 if(tipe === 'beranda' && t.status !== 'Lunas') return false; 
+                if(!lolosSumber(t)) return false;
                 
                 if(filterSaatIni==='harian') return t.tanggal===tglH; 
                 if(filterSaatIni==='mingguan') return t.tanggal>=tglM&&t.tanggal<=tglH; 
@@ -111,6 +112,7 @@
         
         let dh = db.transaksi.reduce((s, t) => { 
             // Jika centang "Khusus Kasbon" NYALA, abaikan yang lunas
+            if(!lolosSumber(t)) return s;
             if(hK && t.status === 'Lunas') return s;
             
             // JIKA centang "Khusus Kasbon" MATI (Default), ABAIKAN YANG NGASBON! (Hanya hitung Lunas)
@@ -130,7 +132,7 @@
             return ok ? s+(hU ? t.untung : t.total) : s; 
         }, 0);
         
-        if(kP) dh -= db.utang.filter(u=>u.jenis==='Piutang'&&u.status!=='Lunas').reduce((s,u)=>s+((Number(u.nominal)||0)-(Array.isArray(u.cicilan)?u.cicilan.reduce((a,c)=>a+(Number(c.nominal)||0),0):0)),0);
+        if(kP) dh -= db.utang.filter(u=>u.jenis==='Piutang'&&u.status!=='Lunas'&&lolosSumberUtang(u)).reduce((s,u)=>s+((Number(u.nominal)||0)-(Array.isArray(u.cicilan)?u.cicilan.reduce((a,c)=>a+(Number(c.nominal)||0),0):0)),0);
         if(kU) dh -= db.utang.filter(u=>u.jenis==='Utang'&&u.status!=='Lunas').reduce((s,u)=>s+((Number(u.nominal)||0)-(Array.isArray(u.cicilan)?u.cicilan.reduce((a,c)=>a+(Number(c.nominal)||0),0):0)),0);
         dh = dh<0 ? 0 : dh; 
         
@@ -180,12 +182,14 @@
 
             let txFilter = db.transaksi.filter(t => {
                 if (t.tanggal !== tglStr) return false;
+                if (!lolosSumber(t)) return false;
                 if (!gabungPribadi && (idDompetPribadi.includes(String(t.dompetMasuk)) || idDompetPribadi.includes(String(t.dompetModal)))) return false;
                 return true;
             });
 
             let pengeluaranFilter = db.pengeluaran.filter(p => {
                 if (p.tanggal !== tglStr) return false;
+                if (!lolosSumberDompet(p.dompetId)) return false;
                 if (!gabungPribadi && idDompetPribadi.includes(String(p.dompetId))) return false;
                 return true;
             });
@@ -260,7 +264,7 @@
         rekap['umum'] = rekap['umum'] || { nama: 'Tanpa Kategori (Umum)', qty: 0, omset: 0, untung: 0 };
 
         db.transaksi.forEach(t => {
-            if(t.status === 'Lunas') { 
+            if(t.status === 'Lunas' && lolosSumber(t)) { 
                 let ok = false;
                 if(p === 'semua') ok = true;
                 else if(p === 'bulanIni') ok = t.tanggal.startsWith(bI);

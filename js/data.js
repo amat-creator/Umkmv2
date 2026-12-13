@@ -5,11 +5,11 @@
         let text = "";
         
         if(document.getElementById('exTrans').checked) {
-            text += "### DATA TRANSAKSI ###\nTanggal\tHari\tPelanggan\tProduk\tModal\tJual\tUntung\tStatus\n";
+            text += "### DATA TRANSAKSI ###\nTanggal\tHari\tPelanggan\tProduk\tModal\tJual\tUntung\tStatus\tJalur\n";
             db.transaksi.forEach(t => { 
                 let pel = (t.pembeli||'Umum').toString().replace(/\t|\n/g,' '); 
                 let prod = (t.namaProduk||'').toString().replace(/\t|\n/g,' '); 
-                text += `${t.tanggal||''}\t${t.tanggal?getNamaHari(t.tanggal):''}\t${pel}\t${prod}\t${t.modal||0}\t${t.total||0}\t${t.untung||0}\t${t.status||'Lunas'}\n`; 
+                text += `${t.tanggal||''}\t${t.tanggal?getNamaHari(t.tanggal):''}\t${pel}\t${prod}\t${t.modal||0}\t${t.total||0}\t${t.untung||0}\t${t.status||'Lunas'}\t${sumberTrans(t)}\n`; 
             });
             text += "\n";
         }
@@ -45,11 +45,11 @@
         }
 
         if(document.getElementById('exKasbon') && document.getElementById('exKasbon').checked) {
-            text += "### DATA KASBON ###\nID\tJenis\tPelanggan\tProduk\tNominal\tStatus\tDompet ID\n";
+            text += "### DATA KASBON ###\nID\tJenis\tPelanggan\tProduk\tNominal\tStatus\tDompet ID\tJalur\n";
             db.utang.forEach(u => { 
                 let n = (u.nama||'').toString().replace(/\t|\n/g,' '); 
                 let p = (u.namaProduk||'').toString().replace(/\t|\n/g,' '); 
-                text += `${u.id}\t${u.jenis}\t${n}\t${p}\t${u.nominal||0}\t${u.status}\t${u.dompetId||'none'}\n`; 
+                text += `${u.id}\t${u.jenis}\t${n}\t${p}\t${u.nominal||0}\t${u.status}\t${u.dompetId||'none'}\t${sumberUtang(u)}\n`; 
             });
             text += "\n";
         }
@@ -68,7 +68,7 @@
         
         baris.forEach(line => {
             let txt = line.trim();
-            if(txt === "" || txt === "Tanggal\tHari\tPelanggan\tProduk\tModal\tJual\tUntung\tStatus" || txt === "Nama Produk\tKategori\tHarga Modal\tHarga Jual" || txt === "Nama Pelanggan\tData Kontak Pintar" || txt === "Nama Dompet\tKategori\tSaldo" || txt === "ID\tJenis\tPelanggan\tProduk\tNominal\tStatus\tDompet ID") return;
+            if(txt === "" || txt.startsWith("Tanggal\tHari\tPelanggan\tProduk\tModal\tJual\tUntung\tStatus") || txt === "Nama Produk\tKategori\tHarga Modal\tHarga Jual" || txt === "Nama Pelanggan\tData Kontak Pintar" || txt === "Nama Dompet\tKategori\tSaldo" || txt.startsWith("ID\tJenis\tPelanggan\tProduk\tNominal\tStatus\tDompet ID")) return;
             
             if(txt.includes("### DATA TRANSAKSI ###")) { mode = "trans"; return; }
             if(txt.includes("### DATA PRODUK ###")) { mode = "prod"; return; }
@@ -80,10 +80,10 @@
             if(col.length < 2) return;
             
             if(mode === "trans") {
-                let tgl = col[0], pel = col[2], prod = col[3], m = getAngkaMurni(col[4]), j = getAngkaMurni(col[5]), u = getAngkaMurni(col[6]), statExcel = col[7];
+                let tgl = col[0], pel = col[2], prod = col[3], m = getAngkaMurni(col[4]), j = getAngkaMurni(col[5]), u = getAngkaMurni(col[6]), statExcel = col[7], jalurX = (col[8]||'').trim();
                 if(j > 0) {
                     let statusFinal = (statExcel && statExcel.trim() !== '') ? statExcel.trim() : 'Lunas';
-                    let tBaru = { id: Date.now()+Math.random(), tanggal: tgl, namaProduk: prod||'Import', jumlah: 1, modal: m, total: j, untung: u||(j-m), status: statusFinal, pembeli: pel||'Umum', dompetId: 'none' };
+                    let tBaru = { id: Date.now()+Math.random(), tanggal: tgl, namaProduk: prod||'Import', jumlah: 1, modal: m, total: j, untung: u||(j-m), status: statusFinal, pembeli: pel||'Umum', dompetId: 'none', sumber: (jalurX === 'Pribadi' ? 'Pribadi' : 'PPOB') };
                     db.transaksi.push(tBaru); 
                     if(statusFinal !== 'Lunas') tambahUtangOtomatis(tBaru);
                     suksesTrans++;
@@ -132,7 +132,7 @@
             } else if(mode === "kasbon") {
                 let id = col[0], jenis = col[1], nama = col[2], prod = col[3], nominal = getAngkaMurni(col[4]), status = col[5], dId = col[6];
                 if(nama && nama.trim() !== '') {
-                    db.utang.push({ id: id || (Date.now()+Math.random()), transId: null, jenis: jenis, nama: nama.trim(), namaProduk: prod, nominal: nominal, status: status, cicilan: [], rincianBarang: [], dompetId: dId });
+                    db.utang.push({ id: id || (Date.now()+Math.random()), transId: null, jenis: jenis, nama: nama.trim(), namaProduk: prod, nominal: nominal, status: status, cicilan: [], rincianBarang: [], dompetId: dId, sumber: ((col[7]||'').trim() === 'Pribadi' ? 'Pribadi' : undefined) });
                 }
             }
         });
