@@ -829,3 +829,133 @@
         if(cs) cs.checked = false;
         simpanData(renderLogMutasiDompet);
     }
+
+    // ==========================================
+    // CEK KECOCOKAN: saldo dompet vs uang asli, stok vs barang di rak
+    // Tidak mengubah apa pun sebelum kamu menekan tombol "Sesuaikan" dan menyetujui.
+    // ==========================================
+    function escCek(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function bukaCekKecocokan() {
+        let el = document.getElementById('kartuCekKecocokan'); if(!el) return;
+        if(el.style.display === 'block') { el.style.display = 'none'; return; }
+        el.style.display = 'block';
+        renderCekKecocokan();
+    }
+
+    function renderCekKecocokan() {
+        let el = document.getElementById('kartuCekKecocokan'); if(!el) return;
+        if(!db.logKecocokan) db.logKecocokan = [];
+        let totalApp = db.dompet.reduce((s, d) => s + (Number(d.saldo) || 0), 0);
+        let utangSetoran = 0;
+        try { utangSetoran = hitungTitipan().reduce((s, o) => s + Math.max(0, o.wajib - o.disetor), 0); } catch(e) {}
+
+        let html = `<div style="border:2px solid #28a745; border-radius:10px; padding:12px; background:#f6fff8;">
+            <h4 style="color:#1e7e34; margin-bottom:5px;">✅ Cek Kecocokan</h4>
+            <p class="text-small" style="margin-bottom:10px;">Isi uang yang benar-benar ada. Aplikasi menghitung selisihnya. Tidak ada yang berubah sebelum kamu menekan tombol Sesuaikan.</p>
+            <b class="text-small">💰 1. Saldo Dompet</b>`;
+        db.dompet.forEach((d, i) => {
+            html += `<div style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:8px; margin-top:6px;">
+                <div class="flex-between"><b style="font-size:13px;">${escCek(d.nama)} <span style="font-weight:normal; color:#888; font-size:10px;">(${escCek(d.kategori || '')})</span></b><span class="text-small">Di aplikasi: <b>Rp ${formatRupiah(d.saldo)}</b></span></div>
+                <div class="flex-between" style="gap:8px; margin-top:5px;">
+                    <input type="text" inputmode="numeric" id="cekSaldo_${i}" placeholder="Uang asli (Rp)" oninput="formatInputRupiah(event); hitungSelisihCek()" style="margin:0;">
+                    <b id="cekSaldoSel_${i}" style="min-width:110px; text-align:right; font-size:12px; color:#888;">-</b>
+                </div>
+            </div>`;
+        });
+        html += `<div style="background:#eef6ff; padding:8px; border-radius:8px; margin-top:8px; font-size:12px;">
+            <div class="flex-between"><span>Total saldo di aplikasi</span><b>Rp ${formatRupiah(totalApp)}</b></div>
+            <div class="flex-between"><span>Utang setoran barang titipan</span><b class="text-red">- Rp ${formatRupiah(utangSetoran)}</b></div>
+            <div class="flex-between" style="border-top:1px dashed #9cc; margin-top:4px; padding-top:4px;"><span>Uang milikku (bukan uang titipan)</span><b class="text-green">Rp ${formatRupiah(totalApp - utangSetoran)}</b></div>
+            <div id="cekTotalSelisihSaldo" style="margin-top:6px; font-weight:bold;"></div>
+        </div>
+        <button type="button" class="btn-green" style="margin-top:8px;" onclick="terapkanSelisihSaldo()">💾 Sesuaikan Saldo yang Selisih</button>`;
+
+        let prodStok = db.produk.map((p, i) => ({p, i})).filter(x => produkPakaiStok(x.p));
+        html += `<hr style="margin:14px 0; border:0; border-top:1px dashed #9c9;"><b class="text-small">📦 2. Stok Barang</b>`;
+        if(prodStok.length === 0) {
+            html += `<div class="text-small" style="color:#888; margin-top:6px;">Belum ada produk yang memakai stok.</div>`;
+        } else {
+            prodStok.forEach(x => {
+                let p = x.p;
+                html += `<div style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:8px; margin-top:6px;">
+                    <div class="flex-between"><b style="font-size:13px;">${escCek(p.nama)}${p.titipanPemilik ? ' <span style="font-size:10px; color:#075985;">🤝 ' + escCek(p.titipanPemilik) + '</span>' : ''}</b><span class="text-small">Tercatat: <b>${Number(p.stok)}</b></span></div>
+                    <div class="flex-between" style="gap:8px; margin-top:5px;">
+                        <input type="text" inputmode="numeric" id="cekStok_${x.i}" placeholder="Jumlah di rak" oninput="hitungSelisihCek()" style="margin:0;">
+                        <b id="cekStokSel_${x.i}" style="min-width:110px; text-align:right; font-size:12px; color:#888;">-</b>
+                    </div>
+                </div>`;
+            });
+            html += `<button type="button" class="btn-green" style="margin-top:8px;" onclick="terapkanSelisihStok()">💾 Sesuaikan Stok yang Selisih</button>`;
+        }
+
+        let log = db.logKecocokan.slice(-8).reverse();
+        if(log.length) {
+            html += `<hr style="margin:14px 0; border:0; border-top:1px dashed #9c9;"><b class="text-small">🕘 Penyesuaian Terakhir</b>` + log.map(l => `<div style="font-size:11px; border-bottom:1px dashed #ddd; padding:3px 0;">${formatTanggalIndo(l.tanggal)} - ${escCek(l.jenis)} <b>${escCek(l.nama)}</b>: ${l.jenis === 'Saldo' ? 'Rp ' + formatRupiah(l.lama) + ' → Rp ' + formatRupiah(l.baru) : l.lama + ' → ' + l.baru}</div>`).join('');
+        }
+        el.innerHTML = html + '</div>';
+    }
+
+    function warnaSelisihCek(sel, rupiah) {
+        if(sel === 0) return { t: '✅ Cocok', c: '#28a745' };
+        let tanda = sel > 0 ? '+' : '-';
+        let abs = Math.abs(sel);
+        return { t: (sel > 0 ? 'Lebih ' : 'Kurang ') + tanda + (rupiah ? 'Rp ' + formatRupiah(abs) : abs), c: sel > 0 ? '#d68910' : '#dc3545' };
+    }
+
+    function hitungSelisihCek() {
+        let totalSel = 0, adaIsi = false;
+        db.dompet.forEach((d, i) => {
+            let inp = document.getElementById('cekSaldo_' + i), out = document.getElementById('cekSaldoSel_' + i);
+            if(!inp || !out) return;
+            if(inp.value.trim() === '') { out.innerText = '-'; out.style.color = '#888'; return; }
+            let sel = getAngkaMurni(inp.value) - (Number(d.saldo) || 0);
+            totalSel += sel; adaIsi = true;
+            let w = warnaSelisihCek(sel, true); out.innerText = w.t; out.style.color = w.c;
+        });
+        let elTot = document.getElementById('cekTotalSelisihSaldo');
+        if(elTot) { if(adaIsi) { let w = warnaSelisihCek(totalSel, true); elTot.innerHTML = 'Total selisih dompet yang diisi: <span style="color:' + w.c + '">' + w.t + '</span>'; } else elTot.innerHTML = ''; }
+        db.produk.forEach((p, i) => {
+            let inp = document.getElementById('cekStok_' + i), out = document.getElementById('cekStokSel_' + i);
+            if(!inp || !out) return;
+            if(inp.value.trim() === '' || isNaN(parseInt(inp.value))) { out.innerText = '-'; out.style.color = '#888'; return; }
+            let w = warnaSelisihCek(parseInt(inp.value) - Number(p.stok), false); out.innerText = w.t; out.style.color = w.c;
+        });
+    }
+
+    function terapkanSelisihSaldo() {
+        let daftar = [];
+        db.dompet.forEach((d, i) => {
+            let inp = document.getElementById('cekSaldo_' + i);
+            if(!inp || inp.value.trim() === '') return;
+            let baru = getAngkaMurni(inp.value), lama = Number(d.saldo) || 0;
+            if(baru !== lama) daftar.push({ d, lama, baru });
+        });
+        if(daftar.length === 0) return alert("Tidak ada selisih untuk disesuaikan. Isi uang asli dulu, atau semuanya sudah cocok.");
+        let teks = daftar.map(x => `• ${x.d.nama}: Rp ${formatRupiah(x.lama)} → Rp ${formatRupiah(x.baru)}`).join('\n');
+        if(!confirm(`Saldo berikut akan DIUBAH mengikuti uang asli:\n\n${teks}\n\nLanjut?`)) return;
+        if(!db.logKecocokan) db.logKecocokan = [];
+        daftar.forEach(x => { x.d.saldo = x.baru; db.logKecocokan.push({ id: Date.now() + Math.random(), tanggal: ambilTanggal(), jenis: 'Saldo', nama: x.d.nama, lama: x.lama, baru: x.baru }); });
+        simpanData();
+        renderCekKecocokan();
+        alert(`✅ ${daftar.length} saldo dompet sudah disesuaikan.`);
+    }
+
+    function terapkanSelisihStok() {
+        let daftar = [];
+        db.produk.forEach((p, i) => {
+            let inp = document.getElementById('cekStok_' + i);
+            if(!inp || inp.value.trim() === '' || isNaN(parseInt(inp.value))) return;
+            let baru = parseInt(inp.value), lama = Number(p.stok);
+            if(baru < 0) return;
+            if(baru !== lama) daftar.push({ p, lama, baru });
+        });
+        if(daftar.length === 0) return alert("Tidak ada selisih stok untuk disesuaikan. Isi jumlah di rak dulu, atau semuanya sudah cocok.");
+        let teks = daftar.map(x => `• ${x.p.nama}: ${x.lama} → ${x.baru}`).join('\n');
+        if(!confirm(`Stok berikut akan DIUBAH mengikuti barang di rak:\n\n${teks}\n\nLanjut?`)) return;
+        if(!db.logKecocokan) db.logKecocokan = [];
+        daftar.forEach(x => { x.p.stok = x.baru; db.logKecocokan.push({ id: Date.now() + Math.random(), tanggal: ambilTanggal(), jenis: 'Stok', nama: x.p.nama, lama: x.lama, baru: x.baru }); });
+        simpanData();
+        renderCekKecocokan();
+        alert(`✅ ${daftar.length} stok produk sudah disesuaikan.`);
+    }
