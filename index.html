@@ -109,6 +109,8 @@
                 <div><label class="text-small">Harga Modal (Rp):</label><input type="text" inputmode="numeric" id="editTransModal" oninput="formatInputRupiah(event)"></div>
                 <div><label class="text-small">Harga Jual (Rp):</label><input type="text" inputmode="numeric" id="editTransTotal" oninput="formatInputRupiah(event)"></div>
             </div>
+            <label class="text-small">Jalur:</label>
+            <select id="editTransSumber" style="margin-bottom: 15px;"><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
             <label class="text-small">Status:</label>
             <select id="editTransStatus" style="margin-bottom: 15px;"><option value="Lunas">Lunas</option><option value="Piutang">Ngasbon / Piutang</option></select>
             
@@ -438,7 +440,10 @@
                     <select id="kasirDompetModal" style="background:#ffebee; border-color:#dc3545; font-weight:bold;"></select>
                     
                     <label class="text-small text-green" style="font-weight:bold;">📥 Uang Masuk Ke Dompet (Jika Lunas):</label>
-                    <select id="kasirDompetMasuk" style="background:#e8f5e9; border-color:#28a745; font-weight:bold; margin-bottom: 0;"></select>
+                    <select id="kasirDompetMasuk" style="background:#e8f5e9; border-color:#28a745; font-weight:bold;"></select>
+
+                    <label class="text-small" style="font-weight:bold; color:#856404;">🧭 Jalur Transaksi:</label>
+                    <select id="kasirSumber" style="background:#fff8e1; border-color:#ffc107; font-weight:bold; margin-bottom: 0;"><option value="auto">Otomatis (ikut dompet)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
                 </div>
 
                 <div style="background: #fff3cd; padding: 10px; border-radius: 8px; border: 1px dashed #ffc107; margin-bottom: 15px;">
@@ -480,6 +485,7 @@
         
         <div class="card">
             <h4>Riwayat Lunas & Filter</h4>
+            <select class="selFilterSumber" onchange="ubahFilterSumber(this.value)" style="font-weight:bold; background:#fff8e1; border-color:#ffc107;"><option value="semua">🔀 Semua Jalur (PPOB + Pribadi)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
             <select id="filterWaktuBeranda" onchange="ubahFilterBeranda()" style="margin-top: 5px; font-weight: bold;">
                 <option value="semua">📂 Semua Transaksi (Lunas)</option>
                 <option value="harian">📅 Transaksi Harian (Hari Ini)</option>
@@ -591,6 +597,9 @@
                 <label class="text-small text-blue">💼 Saldo Dompet Terkait:</label>
                 <select id="utangDompetId" style="background:#e8f4fd; border-color:var(--primary); font-weight:bold;"></select>
 
+                <label class="text-small">Jalur Kasbon (khusus ngasbon):</label>
+                <select id="utangSumber"><option value="auto">Otomatis (ikut dompet)</option><option value="PPOB">🏢 PPOB</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
+
                 <label class="text-small">Keterangan / Catatan:</label>
                 <input type="text" id="keteranganUtang" placeholder="Contoh: Pinjam uang tunai / Beli pulsa" required style="border-color: var(--primary);">
 
@@ -612,6 +621,7 @@
                 </div>
             </div>
             
+            <select class="selFilterSumber" onchange="ubahFilterSumber(this.value)" style="font-weight:bold; background:#fff8e1; border-color:#ffc107;"><option value="semua">🔀 Semua Jalur (PPOB + Pribadi)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
             <div class="tabs">
                 <div id="tab-btn-piutang" class="tab-btn active" onclick="switchKasbonTab('Piutang')">📘 Piutang (Ngasbon)</div>
                 <div id="tab-btn-utang" class="tab-btn" onclick="switchKasbonTab('Utang')">💰 Tabungan</div>
@@ -839,6 +849,7 @@
             <h4>📈 Grafik Bisnis (7 Hari)</h4>
             <p class="text-small" style="margin-bottom: 10px;">Pantau performa omset dan keuntungan harian.</p>
             
+            <select class="selFilterSumber" onchange="ubahFilterSumber(this.value)" style="font-weight:bold; background:#fff8e1; border-color:#ffc107;"><option value="semua">🔀 Semua Jalur (PPOB + Pribadi)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
             <!-- [ FITUR 15 ] SAKLAR PISAH LAPORAN TOKO -->
             <div style="background: #eef2f5; padding: 10px; border-radius: 8px; border: 1px solid #d1e3f8; margin-bottom: 15px;">
                 <label style="display: flex; align-items: center; font-size: 12px; font-weight: bold; cursor: pointer; color: #0056b3;">
@@ -1165,6 +1176,7 @@
             <p class="text-small" style="margin-bottom: 10px;">Lihat kategori mana yang paling laris dan menguntungkan.</p>
             
             <div style="background: #f0f8ff; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #cce5ff;">
+                <select class="selFilterSumber" onchange="ubahFilterSumber(this.value)" style="font-weight:bold; background:#fff8e1; border-color:#ffc107;"><option value="semua">🔀 Semua Jalur (PPOB + Pribadi)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
                 <select id="periodeKategori" onchange="toggleFilterAnalisaKategori()" style="font-weight:bold; margin-bottom:0;">
                     <option value="bulanIni">Bulan Ini</option>
                     <option value="mingguan">7 Hari Terakhir</option>
@@ -1345,6 +1357,7 @@
             <button type="button" class="btn-outline btn-back" onclick="kembaliKeMenu()">⬅ Kembali</button>
             <h4>Kalkulator Bagi Hasil</h4>
             <div style="background: #f0f8ff; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #cce5ff;">
+                <select class="selFilterSumber" onchange="ubahFilterSumber(this.value)" style="font-weight:bold; background:#fff8e1; border-color:#ffc107;"><option value="semua">🔀 Semua Jalur (PPOB + Pribadi)</option><option value="PPOB">🏢 PPOB (Perusahaan)</option><option value="Pribadi">💼 Jualan Pribadi</option></select>
                 <select id="periodeAlokasi" onchange="toggleFilterAlokasi()"><option value="bulanIni">Bulan Ini</option><option value="mingguan">Mingguan</option><option value="hariIni">Hari Ini</option><option value="semua">Semua Waktu</option><option value="custom">⚙️ Custom (Tanggal)</option></select>
                 <div id="wadahFilterCustomAlokasi" style="display: none; margin-top: 10px; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #ddd;">
                     <div class="grid-2"><div><label class="text-small">Dari:</label><input type="date" id="tglMulaiAlokasi" style="margin-bottom: 0;"></div><div><label class="text-small">Sampai:</label><input type="date" id="tglAkhirAlokasi" style="margin-bottom: 0;"></div></div>
