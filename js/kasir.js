@@ -33,6 +33,11 @@
             let isBaru = false, isUpdate = false;
             let existing = db.produk.find(p => p.nama.toLowerCase() === nmProd.toLowerCase());
             let pesanStokMenipis = '';
+            // Barang titipan: modal = setoran ke pemilik, TIDAK memotong dompet. Jalur ikut pengaturan produk.
+            if(existing && existing.titipanPemilik) {
+                dModalId = 'none';
+                if((existing.sumber === 'PPOB' || existing.sumber === 'Pribadi') && !(pilihSumber === 'PPOB' || pilihSumber === 'Pribadi')) sumberFinal = existing.sumber;
+            }
             if(existing && produkPakaiStok(existing) && Number(existing.stok) < qty) {
                 return alert(`⛔ Stok "${existing.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(existing.stok))}\nYang mau dijual: ${qty}\n\nTambah stok dulu lewat menu Produk (tombol ➕ Stok) kalau kamu baru kulakan.`);
             }
@@ -89,6 +94,7 @@
                     diskon: diskonBarisIni 
                 };
                 if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; }
+                if(existing && existing.titipanPemilik) { tr.titipanPemilik = existing.titipanPemilik; }
                 db.transaksi.push(tr);
                 if(stat !== 'Lunas') tambahUtangOtomatis(tr);
 

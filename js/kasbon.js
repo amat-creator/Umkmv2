@@ -44,6 +44,7 @@
     function toggleAccordionUtang(id) { document.getElementById('acc-'+id).classList.toggle('active'); }
 
     function renderKasbonList() {
+        try { renderTitipan(); } catch(e) { console.log('Titipan:', e); }
         // --- Hitung Ringkasan Kasbon & Tabungan Secara Real-Time ---
         let totPiutang = db.utang.filter(u => u.jenis === 'Piutang' && u.status !== 'Lunas' && lolosSumberUtang(u)).reduce((s, u) => s + ((Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c) => a+(Number(c.nominal)||0), 0) : 0)), 0);
         let totTabungan = db.utang.filter(u => u.jenis === 'Utang' && u.status !== 'Lunas').reduce((s, u) => s + ((Number(u.nominal)||0) - (Array.isArray(u.cicilan) ? u.cicilan.reduce((a,c) => a+(Number(c.nominal)||0), 0) : 0)), 0);
@@ -1539,4 +1540,79 @@ function togglePilihSemuaKasbon() {
             simpanData();
             alert("✅ Berhasil dihapus & saldo telah di-refund!");
         } 
+    }
+
+    // ==========================================
+    // BARANG TITIPAN: utang setoran ke pemilik dihitung dari transaksi (modal) dikurangi setoran
+    // ==========================================
+    let titipanDaftarNama = [];
+    function escTitipan(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function hitungTitipan() {
+        if(!db.setoranTitipan) db.setoranTitipan = [];
+        let peta = {};
+        let ambil = (nm) => { if(!peta[nm]) peta[nm] = { nama: nm, terjual: 0, wajib: 0, disetor: 0, stok: 0, produk: 0 }; return peta[nm]; };
+        db.produk.forEach(p => { if(p.titipanPemilik) { let o = ambil(p.titipanPemilik); o.produk++; if(produkPakaiStok(p)) o.stok += Number(p.stok); } });
+        db.transaksi.forEach(t => { if(t.titipanPemilik) { let o = ambil(t.titipanPemilik); o.terjual += Number(t.jumlah) || 0; o.wajib += Number(t.modal) || 0; } });
+        db.setoranTitipan.forEach(s => { let o = ambil(s.pemilik); o.disetor += Number(s.nominal) || 0; });
+        return Object.values(peta);
+    }
+
+    function renderTitipan() {
+        let el = document.getElementById('kartuTitipan'); if(!el) return;
+        let daftar = hitungTitipan();
+        titipanDaftarNama = daftar.map(o => o.nama);
+        if(daftar.length === 0) { el.innerHTML = ''; return; }
+        let opsiDompet = db.dompet.map(d => `<option value="${d.id}">${escTitipan(d.nama)} (Rp ${formatRupiah(d.saldo)})</option>`).join('');
+        let html = `<div class="card" style="margin-top:15px; border:2px solid #7dd3fc;"><h4 style="color:#075985; margin-bottom:8px;">🤝 Barang Titipan Orang Lain</h4>`;
+        daftar.forEach((o, i) => {
+            let sisa = o.wajib - o.disetor;
+            let riwayat = db.setoranTitipan.filter(s => s.pemilik === o.nama).slice().reverse().map(s => `
+                <div class="flex-between" style="font-size:11px; border-bottom:1px dashed #ddd; padding:3px 0;">
+                    <span>${formatTanggalIndo(s.tanggal)}${s.ket ? ' - ' + escTitipan(s.ket) : ''}</span>
+                    <span><b class="text-green">Rp ${formatRupiah(s.nominal)}</b> <button type="button" class="btn-red" style="padding:1px 6px; font-size:10px; width:auto; margin:0;" onclick="hapusSetoranTitipan('${s.id}')">❌</button></span>
+                </div>`).join('') || '<div class="text-small" style="color:#aaa;">Belum ada setoran.</div>';
+            html += `<div style="background:#f0f9ff; padding:10px; border-radius:8px; margin-bottom:10px;">
+                <b style="font-size:15px;">${escTitipan(o.nama)}</b>
+                <div class="grid-2" style="margin-top:6px; text-align:center; gap:5px;">
+                    <div style="background:#fff; padding:5px; border-radius:5px;"><div style="font-size:9px; color:#666;">Terjual</div><b>${o.terjual} pcs</b></div>
+                    <div style="background:#fff; padding:5px; border-radius:5px;"><div style="font-size:9px; color:#666;">Sisa stok titipan</div><b>${o.stok}</b></div>
+                    <div style="background:#fff; padding:5px; border-radius:5px;"><div style="font-size:9px; color:#666;">Wajib disetor</div><b>Rp ${formatRupiah(o.wajib)}</b></div>
+                    <div style="background:#fff; padding:5px; border-radius:5px;"><div style="font-size:9px; color:#666;">Sudah disetor</div><b class="text-green">Rp ${formatRupiah(o.disetor)}</b></div>
+                </div>
+                <div style="margin:8px 0; text-align:center;"><span class="${sisa > 0 ? 'text-red' : 'text-green'}" style="font-weight:bold; font-size:14px;">${sisa > 0 ? 'Utang setoran: Rp ' + formatRupiah(sisa) : (sisa < 0 ? 'Kelebihan setor: Rp ' + formatRupiah(-sisa) : '✅ Lunas, tidak ada utang setoran')}</span></div>
+                <div style="margin-bottom:8px;">${riwayat}</div>
+                <select id="setorDompet_${i}" style="margin-bottom:5px;">${opsiDompet}</select>
+                <input type="text" inputmode="numeric" id="setorNominal_${i}" placeholder="Nominal setor (Rp)" value="${sisa > 0 ? formatRupiah(sisa) : ''}" oninput="formatInputRupiah(event)" style="margin-bottom:5px;">
+                <button type="button" class="btn-blue" style="margin:0; color:white;" onclick="eksekusiSetorTitipan(${i})">💸 Setor ke ${escTitipan(o.nama)}</button>
+            </div>`;
+        });
+        el.innerHTML = html + '</div>';
+    }
+
+    function eksekusiSetorTitipan(i) {
+        let nama = titipanDaftarNama[i]; if(!nama) return;
+        let dId = document.getElementById('setorDompet_' + i).value;
+        let nom = getAngkaMurni(document.getElementById('setorNominal_' + i).value);
+        if(nom <= 0) return alert("Isi nominal setoran dulu!");
+        let d = db.dompet.find(x => String(x.id) === String(dId));
+        if(!d) return alert("Pilih dompet sumber uang setoran!");
+        let o = hitungTitipan().find(x => x.nama === nama);
+        let sisa = o ? o.wajib - o.disetor : 0;
+        if(nom > sisa && !confirm(`Nominal Rp ${formatRupiah(nom)} lebih besar dari utang setoran Rp ${formatRupiah(Math.max(0, sisa))}.\nTetap lanjut?`)) return;
+        if((Number(d.saldo) || 0) < nom && !confirm(`Saldo ${d.nama} hanya Rp ${formatRupiah(d.saldo)}. Saldo akan jadi minus. Tetap lanjut?`)) return;
+        if(!db.setoranTitipan) db.setoranTitipan = [];
+        d.saldo = (Number(d.saldo) || 0) - nom;
+        db.setoranTitipan.push({ id: 'stp_' + Date.now() + Math.floor(Math.random()*1000), tanggal: ambilTanggal(), pemilik: nama, nominal: nom, dompetId: d.id, ket: '' });
+        simpanData();
+        alert(`✅ Setoran Rp ${formatRupiah(nom)} ke ${nama} tercatat. Saldo ${d.nama} dikurangi.`);
+    }
+
+    function hapusSetoranTitipan(id) {
+        if(!confirm("Hapus catatan setoran ini? Uangnya dikembalikan ke dompet asal.")) return;
+        let s = (db.setoranTitipan || []).find(x => String(x.id) === String(id)); if(!s) return;
+        let d = db.dompet.find(x => String(x.id) === String(s.dompetId));
+        if(d) d.saldo = (Number(d.saldo) || 0) + (Number(s.nominal) || 0);
+        db.setoranTitipan = db.setoranTitipan.filter(x => String(x.id) !== String(id));
+        simpanData();
     }
