@@ -853,6 +853,8 @@
         let html = `<div style="border:2px solid #28a745; border-radius:10px; padding:12px; background:#f6fff8;">
             <h4 style="color:#1e7e34; margin-bottom:5px;">✅ Cek Kecocokan</h4>
             <p class="text-small" style="margin-bottom:10px;">Isi uang yang benar-benar ada. Aplikasi menghitung selisihnya. Tidak ada yang berubah sebelum kamu menekan tombol Sesuaikan.</p>
+            <button type="button" class="btn-outline" style="margin-bottom:10px; border-color:#6f42c1; color:#6f42c1; font-weight:bold;" onclick="toggleRiwayatDompet()">🕘 Riwayat Dompet (lihat kejadian tiap dompet)</button>
+            <div id="cekRiwMain" style="display:none; margin-bottom:12px;"></div>
             <b class="text-small">💰 1. Saldo Dompet</b>`;
         db.dompet.forEach((d, i) => {
             html += `<div style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:8px; margin-top:6px;">
@@ -861,6 +863,7 @@
                     <input type="text" inputmode="numeric" id="cekSaldo_${i}" placeholder="Uang asli (Rp)" oninput="formatInputRupiah(event); hitungSelisihCek()" style="margin:0;">
                     <b id="cekSaldoSel_${i}" style="min-width:110px; text-align:right; font-size:12px; color:#888;">-</b>
                 </div>
+                ${(Array.isArray(d.pecahan) && d.pecahan.length) ? `<button type="button" class="btn-outline" style="margin:6px 0 0; padding:6px; font-size:12px; border-color:#007bff; color:#007bff;" onclick="togglePecahanCek(${i})">🧮 Hitung Pecahan</button><div id="cekPec_${i}" style="display:none; margin-top:6px;">${renderBarisPecahanCek(d, i)}</div>` : ''}
             </div>`;
         });
         html += `<div style="background:#eef6ff; padding:8px; border-radius:8px; margin-top:8px; font-size:12px;">
@@ -958,4 +961,129 @@
         simpanData();
         renderCekKecocokan();
         alert(`✅ ${daftar.length} stok produk sudah disesuaikan.`);
+    }
+
+    // ----- Hitung pecahan di dalam Cek Kecocokan (memakai baris pecahan yang sudah ada di tiap dompet) -----
+    // Kalau nama baris memuat nominal (Seribu, Dua Ribu, 5.000, Rp10000...), kolomnya = JUMLAH LEMBAR.
+    // Kalau tidak terbaca (misal "Laci"), kolomnya = nominal Rp biasa.
+    function satuanDariNamaPecahan(nama) {
+        let n = String(nama || '').toLowerCase();
+        let kata = [['seratus ribu',100000],['lima puluh ribu',50000],['dua puluh ribu',20000],['sepuluh ribu',10000],['lima ribu',5000],['tiga ribu',3000],['dua ribu',2000],['seribu',1000],['satu ribu',1000],['lima ratus',500],['dua ratus',200],['seratus',100]];
+        for(let k of kata) { if(n.includes(k[0])) return k[1]; }
+        let m = n.match(/(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(rb|ribu|k)?/);
+        if(m) {
+            let angka = parseInt(m[1].replace(/[.,]/g, ''));
+            if(m[2]) angka *= 1000;
+            if(angka >= 100 && angka <= 1000000) return angka;
+        }
+        return 0;
+    }
+
+    function renderBarisPecahanCek(d, i) {
+        let html = d.pecahan.map((p, idx) => {
+            let sat = satuanDariNamaPecahan(p.nama);
+            if(sat > 0) {
+                return `<div style="display:flex; align-items:center; gap:5px; background:#f8f9fa; border:1px solid #ddd; border-radius:8px; padding:6px; margin-bottom:5px;">
+                    <div style="flex:1; min-width:0;"><b style="font-size:12px;">${escCek(p.nama)}</b><div style="font-size:10px; color:#888;">Rp ${formatRupiah(sat)} per lembar</div></div>
+                    <button type="button" class="btn-red" style="width:36px; padding:6px 0; margin:0; font-size:16px;" onclick="ubahLembarCek(${i}, ${idx}, -1)">−</button>
+                    <input type="text" inputmode="numeric" id="cekPecN_${i}_${idx}" data-satuan="${sat}" placeholder="0" oninput="hitungPecahanCek(${i})" style="width:54px; margin:0; padding:6px; text-align:center;">
+                    <button type="button" class="btn-green" style="width:36px; padding:6px 0; margin:0; font-size:16px;" onclick="ubahLembarCek(${i}, ${idx}, 1)">+</button>
+                    <b id="cekPecSub_${i}_${idx}" style="width:78px; text-align:right; font-size:11px;">Rp 0</b>
+                </div>`;
+            }
+            return `<div style="display:flex; align-items:center; gap:5px; background:#f8f9fa; border:1px solid #ddd; border-radius:8px; padding:6px; margin-bottom:5px;">
+                <div style="flex:1; min-width:0;"><b style="font-size:12px;">${escCek(p.nama)}</b><div style="font-size:10px; color:#888;">Isi nominal (Rp)</div></div>
+                <input type="text" inputmode="numeric" id="cekPecN_${i}_${idx}" data-satuan="0" placeholder="0" oninput="formatInputRupiah(event); hitungPecahanCek(${i})" style="width:110px; margin:0; padding:6px; text-align:right;">
+                <b id="cekPecSub_${i}_${idx}" style="width:78px; text-align:right; font-size:11px;"></b>
+            </div>`;
+        }).join('');
+        return html + `<div class="flex-between" style="background:#e8f5e9; padding:8px; border-radius:8px;"><b style="font-size:12px;">Total hitungan</b><b id="cekPecTotal_${i}" class="text-green">Rp 0</b></div>
+            <button type="button" class="btn-outline" style="margin:6px 0 0; padding:6px; font-size:12px;" onclick="kosongkanPecahanCek(${i})">🧹 Kosongkan hitungan</button>`;
+    }
+
+    function togglePecahanCek(i) {
+        let el = document.getElementById('cekPec_' + i); if(!el) return;
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function ubahLembarCek(i, idx, delta) {
+        let inp = document.getElementById('cekPecN_' + i + '_' + idx); if(!inp) return;
+        let v = (parseInt(inp.value) || 0) + delta; if(v < 0) v = 0;
+        inp.value = v === 0 ? '' : String(v);
+        hitungPecahanCek(i);
+    }
+
+    function hitungPecahanCek(i) {
+        let d = db.dompet[i]; if(!d) return;
+        let total = 0, adaIsi = false;
+        d.pecahan.forEach((p, idx) => {
+            let inp = document.getElementById('cekPecN_' + i + '_' + idx); if(!inp) return;
+            let sat = parseInt(inp.dataset.satuan) || 0, sub = 0;
+            if(inp.value.trim() !== '') adaIsi = true;
+            if(sat > 0) { sub = (parseInt(inp.value) || 0) * sat; let o = document.getElementById('cekPecSub_' + i + '_' + idx); if(o) o.innerText = 'Rp ' + formatRupiah(sub); }
+            else { sub = getAngkaMurni(inp.value); }
+            total += sub;
+        });
+        let elTot = document.getElementById('cekPecTotal_' + i); if(elTot) elTot.innerText = 'Rp ' + formatRupiah(total);
+        let uang = document.getElementById('cekSaldo_' + i);
+        if(uang) { uang.value = adaIsi ? formatRupiah(total) : ''; hitungSelisihCek(); }
+    }
+
+    function kosongkanPecahanCek(i) {
+        let d = db.dompet[i]; if(!d) return;
+        d.pecahan.forEach((p, idx) => { let inp = document.getElementById('cekPecN_' + i + '_' + idx); if(inp) inp.value = ''; let o = document.getElementById('cekPecSub_' + i + '_' + idx); if(o && parseInt(inp && inp.dataset.satuan) > 0) o.innerText = 'Rp 0'; });
+        hitungPecahanCek(i);
+    }
+
+    // ----- Riwayat saldo per dompet (buku besar): satu layar, pilih dompet di atasnya -----
+    let _riwIdx = 0, _riwHari = 7;
+    function toggleRiwayatDompet() {
+        let el = document.getElementById('cekRiwMain'); if(!el) return;
+        if(el.style.display === 'block') { el.style.display = 'none'; return; }
+        el.style.display = 'block';
+        if(_riwIdx >= db.dompet.length) _riwIdx = 0;
+        tampilRiwayatDompet(_riwIdx, _riwHari);
+    }
+
+    function tanggalMundurCek(hari) {
+        let d = new Date(ambilTanggal() + 'T00:00:00');
+        d.setDate(d.getDate() - hari);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function tampilRiwayatDompet(i, hari) {
+        let el = document.getElementById('cekRiwMain'); let d = db.dompet[i]; if(!el || !d) return;
+        _riwIdx = i; _riwHari = hari;
+        let semua = (db.riwayatSaldo || []).filter(r => String(r.i) === String(d.id));
+        let batasTgl = hari > 0 ? tanggalMundurCek(hari) : '';
+        let data = semua.filter(r => !batasTgl || r.t >= batasTgl);
+        let masuk = data.filter(r => r.d > 0).reduce((s, r) => s + r.d, 0);
+        let keluar = data.filter(r => r.d < 0).reduce((s, r) => s + Math.abs(r.d), 0);
+        let mulai = (db.riwayatSaldo || []).length ? (db.riwayatSaldo[0].t) : '';
+        let btn = (h, t) => `<button type="button" class="${hari === h ? 'btn-green' : 'btn-outline'}" style="width:auto; padding:5px 9px; margin:0; font-size:11px;" onclick="tampilRiwayatDompet(${i}, ${h})">${t}</button>`;
+        let opsi = db.dompet.map((x, n) => `<option value="${n}" ${n === i ? 'selected' : ''}>${escCek(x.nama)} (Rp ${formatRupiah(x.saldo)})</option>`).join('');
+        let html = `<div style="background:#faf5ff; border:1px solid #d8b4fe; border-radius:8px; padding:8px;">
+            <label class="text-small"><b>Pilih dompet:</b></label>
+            <select id="cekRiwPilih" onchange="tampilRiwayatDompet(parseInt(this.value), _riwHari)" style="margin-bottom:6px;">${opsi}</select>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px; align-items:center;">
+                ${btn(7, '7 hari')}${btn(30, '1 bulan')}${btn(365, '1 tahun')}${btn(0, 'Semua')}
+                <input type="text" inputmode="numeric" id="cekRiwHari" placeholder="... hari" style="width:70px; margin:0; padding:5px; font-size:11px;">
+                <button type="button" class="btn-blue" style="width:auto; padding:5px 9px; margin:0; font-size:11px; color:white;" onclick="tampilRiwayatDompet(_riwIdx, parseInt(document.getElementById('cekRiwHari').value) || 7)">Tampilkan</button>
+            </div>
+            <div class="text-small" style="margin-bottom:6px;"><b>${escCek(d.nama)}</b> · ${hari > 0 ? hari + ' hari terakhir' : 'Semua riwayat'} · ${data.length} kejadian · Masuk <b class="text-green">Rp ${formatRupiah(masuk)}</b> · Keluar <b class="text-red">Rp ${formatRupiah(keluar)}</b></div>`;
+        if(data.length === 0) {
+            html += `<div class="text-small" style="color:#888;">Belum ada kejadian di periode ini.${mulai ? ' Riwayat dicatat sejak ' + formatTanggalIndo(mulai) + '.' : ''}</div>`;
+        } else {
+            html += `<div style="max-height:320px; overflow-y:auto;">` + data.slice().reverse().map(r => {
+                let naik = r.d >= 0;
+                let aneh = /di luar pencatatan/.test(r.k);
+                return `<div style="background:${aneh ? '#fff3cd' : '#fff'}; border:1px solid ${aneh ? '#ffc107' : '#eee'}; border-radius:6px; padding:6px; margin-bottom:4px; font-size:11px;">
+                    <div class="flex-between"><span style="color:#888;">${formatTanggalIndo(r.t)} ${escCek(r.j || '')}</span><b style="color:${naik ? '#28a745' : '#dc3545'};">${naik ? '+' : '-'} Rp ${formatRupiah(Math.abs(r.d))}</b></div>
+                    <div style="margin:2px 0;">${aneh ? '⚠️ ' : ''}${escCek(r.k || '')}</div>
+                    <div style="color:#555;">Saldo setelahnya: <b>Rp ${formatRupiah(r.s)}</b></div>
+                </div>`;
+            }).join('') + `</div>`;
+        }
+        html += `<div class="text-small" style="margin-top:6px; color:#888;">Saldo di aplikasi sekarang: <b>Rp ${formatRupiah(d.saldo)}</b>. Keterangan sebab diperkirakan otomatis. Baris kuning ⚠️ = saldo berubah di luar pencatatan aplikasi.</div></div>`;
+        el.innerHTML = html;
     }

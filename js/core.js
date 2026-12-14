@@ -43,6 +43,88 @@
         t.stokProdukId = null;
     }
 
+    // ===== RIWAYAT SALDO TIAP DOMPET (buku besar): mencatat SETIAP perubahan saldo, dompet apa pun =====
+    // Keterangan sebab diperkirakan dari data yang berubah. Dicatat mulai sekarang (data lama tidak ada).
+    let _snapRiwayat = {};
+    let _snapRef = null;
+    const BATAS_RIWAYAT_SALDO = 8000;
+
+    function ambilRefRiwayat() {
+        let peta = (arr, f) => new Map((arr || []).map(x => [String(x.id), f(x)]));
+        let cic = 0, nomU = 0;
+        (db.utang || []).forEach(u => { cic += Array.isArray(u.cicilan) ? u.cicilan.length : 0; nomU += (Number(u.nominal) || 0); });
+        return {
+            trans: peta(db.transaksi, t => (t.namaProduk || '') + '|' + (t.status || '')),
+            peng: peta(db.pengeluaran, p => p.keterangan || ''),
+            pem: peta(db.pemasukan, p => p.keterangan || ''),
+            mut: peta(db.mutasiManual, m => (m.dariNama || '?') + ' → ' + (m.keNama || '?')),
+            set: peta(db.setoranTitipan, s => s.pemilik || ''),
+            kec: peta(db.logKecocokan, l => l.nama || ''),
+            cic: cic, nomU: nomU, nU: (db.utang || []).length
+        };
+    }
+
+    function tebakSebabSaldo(lama, baru) {
+        if(!lama) return 'Perubahan saldo';
+        let k = [];
+        let baruDari = (mp, lm) => { let r = []; mp.forEach((v, id) => { if(!lm.has(id)) r.push(v); }); return r; };
+        baruDari(baru.trans, lama.trans).forEach(v => { let p = v.split('|'); k.push((p[1] === 'Lunas' ? 'Jualan: ' : 'Jualan (kasbon): ') + p[0]); });
+        baruDari(lama.trans, baru.trans).forEach(v => k.push('Hapus/ubah transaksi: ' + v.split('|')[0]));
+        baruDari(baru.peng, lama.peng).forEach(v => k.push('Biaya: ' + v));
+        baruDari(lama.peng, baru.peng).forEach(v => k.push('Hapus biaya: ' + v));
+        baruDari(baru.pem, lama.pem).forEach(v => k.push('Pemasukan: ' + v));
+        baruDari(lama.pem, baru.pem).forEach(v => k.push('Hapus pemasukan: ' + v));
+        baruDari(baru.mut, lama.mut).forEach(v => k.push('Pindah saldo ' + v));
+        baruDari(baru.set, lama.set).forEach(v => k.push('Setor titipan ke ' + v));
+        baruDari(lama.set, baru.set).forEach(v => k.push('Hapus setoran ' + v));
+        baruDari(baru.kec, lama.kec).forEach(v => k.push('Cek Kecocokan: ' + v));
+        if(baru.cic > lama.cic) k.push('Cicilan/pelunasan kasbon');
+        else if(baru.cic < lama.cic) k.push('Hapus cicilan kasbon');
+        if(k.length === 0 && (baru.nomU !== lama.nomU || baru.nU !== lama.nU)) k.push('Catatan kasbon/tabungan');
+        if(k.length === 0) k.push('Edit saldo manual');
+        let teks = k.join('; ');
+        return teks.length > 90 ? teks.slice(0, 87) + '...' : teks;
+    }
+
+    function setSnapRiwayat() {
+        _snapRiwayat = {};
+        db.dompet.forEach(d => { _snapRiwayat[String(d.id)] = Number(d.saldo) || 0; });
+        _snapRef = ambilRefRiwayat();
+    }
+
+    // Dipanggil saat aplikasi dibuka: kalau saldo berbeda dari catatan terakhir (restore/impor/edit di luar app), catat sebagai "di luar pencatatan"
+    function inisialisasiRiwayatSaldo() {
+        if(!db.riwayatSaldo) db.riwayatSaldo = [];
+        let tgl = ambilTanggal(), jam = ambilJamSekarang();
+        db.dompet.forEach(d => {
+            let s = Number(d.saldo) || 0;
+            let terakhir = null;
+            for(let i = db.riwayatSaldo.length - 1; i >= 0; i--) { if(String(db.riwayatSaldo[i].i) === String(d.id)) { terakhir = db.riwayatSaldo[i]; break; } }
+            if(!terakhir) { if(s !== 0) db.riwayatSaldo.push({ i: d.id, t: tgl, j: jam, d: s, s: s, k: 'Saldo awal saat pencatatan riwayat dimulai' }); }
+            else if(Number(terakhir.s) !== s) db.riwayatSaldo.push({ i: d.id, t: tgl, j: jam, d: s - Number(terakhir.s), s: s, k: 'Berubah di luar pencatatan (restore/impor/edit data)' });
+        });
+        setSnapRiwayat();
+    }
+
+    function catatRiwayatSaldo() {
+        if(!db.riwayatSaldo) db.riwayatSaldo = [];
+        if(!_snapRef) { setSnapRiwayat(); return; }
+        let ref = ambilRefRiwayat();
+        let tgl = ambilTanggal(), jam = ambilJamSekarang();
+        let sebab = null;
+        db.dompet.forEach(d => {
+            let baru = Number(d.saldo) || 0, lama = _snapRiwayat[String(d.id)];
+            if(typeof lama === 'undefined') { _snapRiwayat[String(d.id)] = baru; if(baru !== 0) db.riwayatSaldo.push({ i: d.id, t: tgl, j: jam, d: baru, s: baru, k: 'Dompet baru dengan saldo awal' }); return; }
+            if(baru !== lama) {
+                if(sebab === null) sebab = tebakSebabSaldo(_snapRef, ref);
+                db.riwayatSaldo.push({ i: d.id, t: tgl, j: jam, d: baru - lama, s: baru, k: sebab });
+                _snapRiwayat[String(d.id)] = baru;
+            }
+        });
+        _snapRef = ref;
+        if(db.riwayatSaldo.length > BATAS_RIWAYAT_SALDO) db.riwayatSaldo = db.riwayatSaldo.slice(db.riwayatSaldo.length - BATAS_RIWAYAT_SALDO);
+    }
+
     function ubahFilterSumber(v) {
         db.filterSumber = v;
         sinkronFilterSumber();
@@ -106,6 +188,7 @@
         if(!db.pemasukan) db.pemasukan = [];
         if(!db.logMutasiDompet) db.logMutasiDompet = [];
         db.dompet.forEach(d => { if(d.kategori === 'Pribadi' || d.kategori === 'Kebaikan') _saldoSnapshotDompet[String(d.id)] = Number(d.saldo) || 0; });
+        try { inisialisasiRiwayatSaldo(); } catch(e) { console.log('Riwayat saldo:', e); }
 
         if(!db.kategoriProduk) db.kategoriProduk = [{ id: 'umum', nama: 'Tanpa Kategori (Umum)' }];
         if(db.kategoriProduk.length === 0) db.kategoriProduk.push({ id: 'umum', nama: 'Tanpa Kategori (Umum)' });
@@ -219,6 +302,8 @@ function simpanData(renderFungsiKhusus = null) {
             _saldoSnapshotDompet[String(d.id)] = saldoBaru;
         }
     });
+
+    try { catatRiwayatSaldo(); } catch(e) { console.log('Riwayat saldo:', e); }
 
     let jsonString = JSON.stringify(db);
     
