@@ -568,13 +568,60 @@
         renderMutasiSaldo();
     }
 
-    function renderMutasiSaldo() {
-        let tglMulai = document.getElementById('mutasiTglMulai').value;
-        let tglAkhir = document.getElementById('mutasiTglAkhir').value;
-        let dFilterId = document.getElementById('filterMutasiDompet').value;
+    // Pergerakan satu dompet + saldo setelah tiap kejadian (dihitung mundur dari saldo sekarang)
+    function bangunEventDompet(dId, tglMulai, tglAkhir) {
+        let w = db.dompet.find(x => String(x.id) === String(dId));
+        if(!w) return { tampil: [], totalIn: 0, totalOut: 0 };
+        let ev = [], n = 0;
+        kumpulAliranDana('0000-00-00', '9999-12-31').aliranDana.forEach(e => {
+            if(e.tipe === 'GROUP') {
+                let m = String(e.dMasuk) === String(dId), k = String(e.dModal) === String(dId);
+                if(!m && !k) return;
+                ev.push(Object.assign({}, e, { _ord: n++, _delta: (m ? Number(e.masuk) : 0) - (k ? Number(e.keluar) : 0) }));
+            } else if(String(e.dId) === String(dId)) {
+                ev.push(Object.assign({}, e, { _ord: n++, _delta: (e.tipe === 'IN' ? 1 : -1) * (Number(e.nominal) || 0) }));
+            }
+        });
+        // Kejadian yang tidak ada di daftar lama: setoran titipan, Cek Kecocokan, edit saldo manual / perubahan di luar pencatatan
+        let tambah = (tgl, ket, delta) => { ev.push({ tgl: tgl, ket: ket, tipe: delta >= 0 ? 'IN' : 'OUT', nominal: Math.abs(delta), dId: dId, _ord: 100000 + n++, _delta: delta }); };
+        (db.setoranTitipan || []).forEach(s => { if(String(s.dompetId) === String(dId)) tambah(s.tanggal, '🤝 Setor titipan ke ' + s.pemilik, -(Number(s.nominal) || 0)); });
+        (db.logKecocokan || []).forEach(l => { if(l.jenis === 'Saldo' && l.nama === w.nama) tambah(l.tanggal, '🧮 Cek Kecocokan: saldo disesuaikan', Number(l.baru) - Number(l.lama)); });
+        (db.riwayatSaldo || []).forEach(r => {
+            if(String(r.i) !== String(dId)) return;
+            if(/^Edit saldo manual/.test(r.k || '')) tambah(r.t, '✏️ Edit saldo manual', Number(r.d));
+            else if(/^Berubah di luar pencatatan/.test(r.k || '')) tambah(r.t, '⚠️ Saldo berubah di luar pencatatan (restore/impor)', Number(r.d));
+        });
+        ev.sort((a, b) => a.tgl < b.tgl ? -1 : (a.tgl > b.tgl ? 1 : a._ord - b._ord));
+        let saldo = Number(w.saldo) || 0;
+        for(let i = ev.length - 1; i >= 0; i--) { ev[i].saldoSetelah = saldo; saldo -= ev[i]._delta; }
+        let tampil = ev.filter(e => e.tgl >= tglMulai && e.tgl <= tglAkhir).reverse();
+        let totalIn = 0, totalOut = 0;
+        tampil.forEach(e => {
+            if(e.tipe === 'GROUP') {
+                if(String(e.dMasuk) === String(dId)) totalIn += Number(e.masuk) || 0;
+                if(String(e.dModal) === String(dId)) totalOut += Number(e.keluar) || 0;
+            } else if(e.tipe === 'IN') totalIn += Number(e.nominal) || 0;
+            else totalOut += Number(e.nominal) || 0;
+        });
+        return { tampil: tampil, totalIn: totalIn, totalOut: totalOut };
+    }
 
-        if (!tglMulai || !tglAkhir) return alert("Pilih tanggal dulu!");
+    // Tombol periode cepat di layar Mutasi Kas: 7 hari, 1 bulan, 1 tahun, semua, atau ketik jumlah hari
+    function setPeriodeMutasi(hari) {
+        let akhir = ambilTanggal();
+        let mulai = hari > 0 ? tanggalMundurCek(hari) : '2000-01-01';
+        document.getElementById('mutasiTglMulai').value = mulai;
+        document.getElementById('mutasiTglAkhir').value = akhir;
+        renderMutasiSaldo();
+    }
+    function setPeriodeMutasiKetik() {
+        let h = parseInt((document.getElementById('mutasiHariKetik') || {}).value);
+        if(!h || h < 1) return alert("Ketik jumlah hari dulu, misalnya 8.");
+        setPeriodeMutasi(h);
+    }
 
+    // Mengumpulkan semua pergerakan uang pada rentang tanggal tertentu (dipakai Mutasi Kas)
+    function kumpulAliranDana(tglMulai, tglAkhir) {
         let aliranDana = [];
         let totalIn = 0;
         let totalOut = 0;
@@ -643,31 +690,35 @@
             }
         });
 
+        return { aliranDana: aliranDana, totalIn: totalIn, totalOut: totalOut };
+    }
+
+    function renderMutasiSaldo() {
+        let tglMulai = document.getElementById('mutasiTglMulai').value;
+        let tglAkhir = document.getElementById('mutasiTglAkhir').value;
+        let dFilterId = document.getElementById('filterMutasiDompet').value;
+
+        if (!tglMulai || !tglAkhir) return alert("Pilih tanggal dulu!");
+
+        let _k = kumpulAliranDana(tglMulai, tglAkhir);
+        let aliranDana = _k.aliranDana, totalIn = _k.totalIn, totalOut = _k.totalOut;
+
         aliranDana.sort((a, b) => new Date(b.tgl) - new Date(a.tgl));
 
+        let headerSaldo = '';
         if(mutasiTabAktif === 'dompet' && dFilterId && dFilterId !== 'none') {
-            aliranDana = aliranDana.filter(d => {
-                if(d.tipe === 'GROUP') return String(d.dMasuk) === String(dFilterId) || String(d.dModal) === String(dFilterId);
-                return String(d.dId) === String(dFilterId);
-            });
-            // Hitung ulang total khusus dompet ini
-            totalIn = 0; totalOut = 0;
-            aliranDana.forEach(d => {
-                if(d.tipe === 'GROUP') {
-                    if(String(d.dMasuk) === String(dFilterId)) totalIn += d.masuk;
-                    if(String(d.dModal) === String(dFilterId)) totalOut += d.keluar;
-                } else {
-                    if(d.tipe === 'IN') totalIn += d.nominal;
-                    else totalOut += d.nominal;
-                }
-            });
+            let hasil = bangunEventDompet(dFilterId, tglMulai, tglAkhir);
+            aliranDana = hasil.tampil; totalIn = hasil.totalIn; totalOut = hasil.totalOut;
+            let wd = db.dompet.find(x => String(x.id) === String(dFilterId));
+            if(wd) headerSaldo = `<div style="background:#eef6ff; border:1px solid #b8daff; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px;"><div class="flex-between"><span>Saldo <b>${wd.nama}</b> sekarang</span><b class="text-blue" style="font-size:14px;">Rp ${formatRupiah(wd.saldo)}</b></div><div style="color:#718096; font-size:10px; margin-top:3px;">Angka "Saldo" di tiap baris dihitung mundur dari saldo sekarang, berdasarkan semua catatan aplikasi.</div></div>`;
         }
+        let barisSaldoMutasi = (d) => (d.saldoSetelah === undefined) ? '' : `<div style="text-align:right; margin-top:5px; padding-top:4px; border-top:1px dashed #eee; font-size:12px; color:#555;">Saldo: <b>Rp ${formatRupiah(d.saldoSetelah)}</b></div>`;
 
         document.getElementById('rekapMutasiRingkas').style.display = 'grid';
         document.getElementById('totalMutasiMasuk').innerText = formatRupiah(totalIn);
         document.getElementById('totalMutasiKeluar').innerText = formatRupiah(totalOut);
 
-        document.getElementById('listMutasiSaldo').innerHTML = aliranDana.map(d => {
+        document.getElementById('listMutasiSaldo').innerHTML = headerSaldo + aliranDana.map(d => {
             if(d.tipe === 'GROUP') {
                 let nmMasuk = "Sistem"; let nmModal = "Sistem";
                 if(d.dMasuk && d.dMasuk !== 'none') { let dm = db.dompet.find(x => String(x.id) === String(d.dMasuk)); if(dm) nmMasuk = dm.nama; }
@@ -687,6 +738,7 @@
                         <span class="text-small">Modal Keluar <span style="color:#dc3545; font-weight:bold;">(${nmModal})</span></span>
                         <b class="text-red">- Rp ${formatRupiah(d.keluar)}</b>
                     </div>
+                    ${barisSaldoMutasi(d)}
                 </div>`;
             } else {
                 let nmDompet = "Sistem";
@@ -704,6 +756,7 @@
                             <b class="${d.tipe === 'IN' ? 'text-green' : 'text-red'}">${d.tipe === 'IN' ? '+' : '-'} Rp ${formatRupiah(d.nominal)}</b>
                         </div>
                     </div>
+                    ${barisSaldoMutasi(d)}
                 </div>`;
             }
         }).join('') || '<div class="text-center text-small" style="padding: 20px;">Tidak ada pergerakan uang di tanggal tersebut.</div>';
@@ -853,8 +906,6 @@
         let html = `<div style="border:2px solid #28a745; border-radius:10px; padding:12px; background:#f6fff8;">
             <h4 style="color:#1e7e34; margin-bottom:5px;">✅ Cek Kecocokan</h4>
             <p class="text-small" style="margin-bottom:10px;">Isi uang yang benar-benar ada. Aplikasi menghitung selisihnya. Tidak ada yang berubah sebelum kamu menekan tombol Sesuaikan.</p>
-            <button type="button" class="btn-outline" style="margin-bottom:10px; border-color:#6f42c1; color:#6f42c1; font-weight:bold;" onclick="toggleRiwayatDompet()">🕘 Riwayat Dompet (lihat kejadian tiap dompet)</button>
-            <div id="cekRiwMain" style="display:none; margin-bottom:12px;"></div>
             <b class="text-small">💰 1. Saldo Dompet</b>`;
         db.dompet.forEach((d, i) => {
             html += `<div style="background:#fff; border:1px solid #ddd; border-radius:8px; padding:8px; margin-top:6px;">
@@ -1035,55 +1086,8 @@
         hitungPecahanCek(i);
     }
 
-    // ----- Riwayat saldo per dompet (buku besar): satu layar, pilih dompet di atasnya -----
-    let _riwIdx = 0, _riwHari = 7;
-    function toggleRiwayatDompet() {
-        let el = document.getElementById('cekRiwMain'); if(!el) return;
-        if(el.style.display === 'block') { el.style.display = 'none'; return; }
-        el.style.display = 'block';
-        if(_riwIdx >= db.dompet.length) _riwIdx = 0;
-        tampilRiwayatDompet(_riwIdx, _riwHari);
-    }
-
     function tanggalMundurCek(hari) {
         let d = new Date(ambilTanggal() + 'T00:00:00');
         d.setDate(d.getDate() - hari);
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-
-    function tampilRiwayatDompet(i, hari) {
-        let el = document.getElementById('cekRiwMain'); let d = db.dompet[i]; if(!el || !d) return;
-        _riwIdx = i; _riwHari = hari;
-        let semua = (db.riwayatSaldo || []).filter(r => String(r.i) === String(d.id));
-        let batasTgl = hari > 0 ? tanggalMundurCek(hari) : '';
-        let data = semua.filter(r => !batasTgl || r.t >= batasTgl);
-        let masuk = data.filter(r => r.d > 0).reduce((s, r) => s + r.d, 0);
-        let keluar = data.filter(r => r.d < 0).reduce((s, r) => s + Math.abs(r.d), 0);
-        let mulai = (db.riwayatSaldo || []).length ? (db.riwayatSaldo[0].t) : '';
-        let btn = (h, t) => `<button type="button" class="${hari === h ? 'btn-green' : 'btn-outline'}" style="width:auto; padding:5px 9px; margin:0; font-size:11px;" onclick="tampilRiwayatDompet(${i}, ${h})">${t}</button>`;
-        let opsi = db.dompet.map((x, n) => `<option value="${n}" ${n === i ? 'selected' : ''}>${escCek(x.nama)} (Rp ${formatRupiah(x.saldo)})</option>`).join('');
-        let html = `<div style="background:#faf5ff; border:1px solid #d8b4fe; border-radius:8px; padding:8px;">
-            <label class="text-small"><b>Pilih dompet:</b></label>
-            <select id="cekRiwPilih" onchange="tampilRiwayatDompet(parseInt(this.value), _riwHari)" style="margin-bottom:6px;">${opsi}</select>
-            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px; align-items:center;">
-                ${btn(7, '7 hari')}${btn(30, '1 bulan')}${btn(365, '1 tahun')}${btn(0, 'Semua')}
-                <input type="text" inputmode="numeric" id="cekRiwHari" placeholder="... hari" style="width:70px; margin:0; padding:5px; font-size:11px;">
-                <button type="button" class="btn-blue" style="width:auto; padding:5px 9px; margin:0; font-size:11px; color:white;" onclick="tampilRiwayatDompet(_riwIdx, parseInt(document.getElementById('cekRiwHari').value) || 7)">Tampilkan</button>
-            </div>
-            <div class="text-small" style="margin-bottom:6px;"><b>${escCek(d.nama)}</b> · ${hari > 0 ? hari + ' hari terakhir' : 'Semua riwayat'} · ${data.length} kejadian · Masuk <b class="text-green">Rp ${formatRupiah(masuk)}</b> · Keluar <b class="text-red">Rp ${formatRupiah(keluar)}</b></div>`;
-        if(data.length === 0) {
-            html += `<div class="text-small" style="color:#888;">Belum ada kejadian di periode ini.${mulai ? ' Riwayat dicatat sejak ' + formatTanggalIndo(mulai) + '.' : ''}</div>`;
-        } else {
-            html += `<div style="max-height:320px; overflow-y:auto;">` + data.slice().reverse().map(r => {
-                let naik = r.d >= 0;
-                let aneh = /di luar pencatatan/.test(r.k);
-                return `<div style="background:${aneh ? '#fff3cd' : '#fff'}; border:1px solid ${aneh ? '#ffc107' : '#eee'}; border-radius:6px; padding:6px; margin-bottom:4px; font-size:11px;">
-                    <div class="flex-between"><span style="color:#888;">${formatTanggalIndo(r.t)} ${escCek(r.j || '')}</span><b style="color:${naik ? '#28a745' : '#dc3545'};">${naik ? '+' : '-'} Rp ${formatRupiah(Math.abs(r.d))}</b></div>
-                    <div style="margin:2px 0;">${aneh ? '⚠️ ' : ''}${escCek(r.k || '')}</div>
-                    <div style="color:#555;">Saldo setelahnya: <b>Rp ${formatRupiah(r.s)}</b></div>
-                </div>`;
-            }).join('') + `</div>`;
-        }
-        html += `<div class="text-small" style="margin-top:6px; color:#888;">Saldo di aplikasi sekarang: <b>Rp ${formatRupiah(d.saldo)}</b>. Keterangan sebab diperkirakan otomatis. Baris kuning ⚠️ = saldo berubah di luar pencatatan aplikasi.</div></div>`;
-        el.innerHTML = html;
     }
