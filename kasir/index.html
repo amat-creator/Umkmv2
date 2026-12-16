@@ -772,20 +772,26 @@
         $("testPrintBtn").hidden = !connected;
       }
 
-      async function conn() {
-        var unsup = checkBluetoothSupport();
-        if (unsup) throw new Error(unsup);
+      /* Printer yang terakhir dipakai diingat, supaya aplikasi bisa menyambung ulang sendiri
+         setelah halaman dibuka ulang (misalnya sesudah menekan Bagikan). */
+      function ingatPrinter(d) {
+        try { localStorage.setItem("kasirPrinterId", d.id || ""); localStorage.setItem("kasirPrinterNama", d.name || ""); } catch (e) {}
+      }
+      function namaPrinterTersimpan() {
+        try { return localStorage.getItem("kasirPrinterNama") || ""; } catch (e) { return ""; }
+      }
 
-        var d = dev = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: PRINTER_SERVICES
-        });
-
-        d.addEventListener("gattserverdisconnected", function () {
-          ch = null;
-          stat("terputus", false);
-          bar("Koneksi printer Bluetooth terputus.");
-        });
+      /* Sambung ke perangkat tertentu dan cari jalur cetaknya */
+      async function pasangDevice(d) {
+        dev = d;
+        if (!d._kasirListener) {
+          d._kasirListener = true;
+          d.addEventListener("gattserverdisconnected", function () {
+            ch = null;
+            stat("terputus", false);
+            bar("Koneksi printer Bluetooth terputus.");
+          });
+        }
 
         var g = await d.gatt.connect();
         var sv = await g.getPrimaryServices();
@@ -800,6 +806,7 @@
               var c = cs[j];
               if (c.properties.writeWithoutResponse) {
                 ch = c;
+                ingatPrinter(d);
                 return d.name || "Printer BLE";
               }
               if (c.properties.write && !fallbackChar) {
@@ -811,9 +818,58 @@
 
         if (fallbackChar) {
           ch = fallbackChar;
+          ingatPrinter(d);
           return d.name || "Printer BLE";
         }
         throw new Error("Karakteristik cetak tidak ditemukan. Printer mungkin hanya mendukung Bluetooth Classic (non-BLE).");
+      }
+
+      /* Sambung lewat daftar perangkat (perlu diketuk pengguna) */
+      async function conn() {
+        var unsup = checkBluetoothSupport();
+        if (unsup) throw new Error(unsup);
+
+        var d = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: PRINTER_SERVICES
+        });
+        return pasangDevice(d);
+      }
+
+      /* Sambung ulang otomatis ke printer yang pernah dipilih, tanpa daftar perangkat.
+         Mengembalikan nama printer kalau berhasil, atau null kalau tidak bisa. */
+      async function sambungOtomatis(batasMs) {
+        try {
+          if (checkBluetoothSupport() || !navigator.bluetooth.getDevices) return null;
+          var daftar = await navigator.bluetooth.getDevices();
+          if (!daftar || !daftar.length) return null;
+          var id = "";
+          try { id = localStorage.getItem("kasirPrinterId") || ""; } catch (e) {}
+          var d = null;
+          for (var i = 0; i < daftar.length; i++) { if (id && daftar[i].id === id) { d = daftar[i]; break; } }
+          if (!d) d = daftar[0];
+          var janji = pasangDevice(d);
+          var batas = new Promise(function (_, tolak) { setTimeout(function () { tolak(new Error("batas waktu")); }, batasMs || 8000); });
+          return await Promise.race([janji, batas]);
+        } catch (e) {
+          ch = null;
+          return null;
+        }
+      }
+
+      /* Dipanggil saat aplikasi dibuka atau kembali ke layar: coba sambung sendiri kalau belum tersambung */
+      var sedangSambungOtomatis = false;
+      async function cobaSambungSaatBuka() {
+        if (sedangSambungOtomatis || (ch && dev && dev.gatt && dev.gatt.connected)) return;
+        if (checkBluetoothSupport() || !navigator.bluetooth.getDevices) return;
+        var nm = namaPrinterTersimpan();
+        if (!nm) return;
+        sedangSambungOtomatis = true;
+        stat("menyambung ulang ke " + nm + "...", false);
+        var n = await sambungOtomatis(8000);
+        sedangSambungOtomatis = false;
+        if (n) { stat("tersambung (" + n + ")", true); bar("Tersambung otomatis ke " + n); }
+        else { stat("belum terhubung (ketuk Hubungkan Printer)", false); }
       }
 
       async function send(txt) {
@@ -832,8 +888,9 @@
         if (!unsup) {
           try {
             if (!ch || !dev || !dev.gatt.connected) {
-              bar("Memilih printer Bluetooth...");
-              var n = await conn();
+              bar("Menyambung ke printer...");
+              var n = await sambungOtomatis(3000);
+              if (!n) { bar("Memilih printer Bluetooth..."); n = await conn(); }
               stat("tersambung (" + n + ")", true);
               bar("Tersambung ke " + n);
             }
@@ -865,8 +922,9 @@
           return;
         }
         try {
-          bar("Memindai perangkat Bluetooth...");
-          var n = await conn();
+          bar("Menyambung ke printer...");
+          var n = await sambungOtomatis(3000);
+          if (!n) { bar("Memindai perangkat Bluetooth..."); n = await conn(); }
           stat("tersambung (" + n + ")", true);
           bar("Berhasil tersambung ke " + n);
         } catch (e) {
@@ -1741,6 +1799,8 @@
       drawSet();
       drawForm();
       checkIncomingShare();
+      cobaSambungSaatBuka();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) cobaSambungSaatBuka(); });
     })();
   </script>
 </body>
