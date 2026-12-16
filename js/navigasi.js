@@ -125,7 +125,11 @@
         }
         else if (modePencarian.startsWith('voucher')) {
             let data = db.voucher.map((v, i) => ({...v, idAsli: v.id})).filter(v => v.nama.toLowerCase().replace(/[^a-z0-9]/gi, '').includes(kw) && Number(v.stok) > 0);
-            if(data.length) html = data.map(v => `<div class="search-item" onclick="pilihVoucherKasir('${v.idAsli}', '${v.nama.replace(/'/g, "\\'").replace(/"/g, "&quot;")}', ${v.modal || 0}, ${v.harga || 0}, '${v.dompetModal || 'none'}', '${v.dompetMasuk || 'none'}')"><b>🎟️ ${v.nama}</b><span class="text-blue text-small">Rp ${formatRupiah(v.harga)} · Stok ${Number(v.stok)}</span></div>`).join('');
+            if(data.length) html = data.map(v => {
+                let expTxt = v.tanggalKadaluarsa ? ` · Exp ${formatTanggalIndo(v.tanggalKadaluarsa).split(', ')[1] || v.tanggalKadaluarsa}` : '';
+                let expWarna = v.tanggalKadaluarsa && v.tanggalKadaluarsa < ambilTanggal() ? ' style="color:#dc3545;"' : '';
+                return `<div class="search-item" onclick="pilihVoucherKasir('${v.idAsli}', '${v.nama.replace(/'/g, "\\'").replace(/"/g, "&quot;")}', ${v.modal || 0}, ${v.harga || 0}, '${v.dompetModal || 'none'}', '${v.dompetMasuk || 'none'}')"><b>🎟️ ${v.nama}</b><span class="text-blue text-small"${expWarna}>Rp ${formatRupiah(v.harga)} · Stok ${Number(v.stok)}${expTxt}</span></div>`;
+            }).join('');
             else html = `<div class="text-small text-center" style="padding:20px;">Voucher tidak ditemukan / stok habis.</div>`;
         }
         else if (modePencarian.startsWith('pelanggan')) {

@@ -46,6 +46,9 @@
             if(voucherSel && Number(voucherSel.stok) < qty) {
                 return alert(`⛔ Stok voucher "${voucherSel.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(voucherSel.stok))}\nYang mau dijual: ${qty}\n\nAmbil/tambah stok dulu lewat menu Kelola Voucher.`);
             }
+            if(voucherSel && voucherSel.tanggalKadaluarsa && voucherSel.tanggalKadaluarsa < tgl) {
+                if(!confirm(`⚠️ Voucher "${voucherSel.nama}" sudah lewat masa aktifnya (kadaluarsa ${formatTanggalIndo(voucherSel.tanggalKadaluarsa)}).\n\nTetap lanjutkan jual voucher ini?`)) return;
+            }
 
             if(!voucherSel && document.getElementById('kasirSimpanProduk').checked) {
                 if(!existing) {
