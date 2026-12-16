@@ -257,6 +257,11 @@
             Simpan &amp; Cetak Struk
           </button>
 
+          <button id="printRaw" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            Cetak via RawBT
+          </button>
+
           <div class="grid grid-cols-2 gap-2">
             <button id="conn" type="button"
               class="py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
@@ -958,6 +963,32 @@
         }
       });
 
+      function kirimRawBT(tx) {
+        var b = bytes(lines(tx)), bin = "";
+        for (var i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+        var b64 = btoa(bin);
+        bar("Membuka RawBT... (kalau tidak terbuka, pasang RawBT dari Play Store)");
+        location.href = "intent:base64," + b64 + "#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";
+      }
+      $("printRaw").addEventListener("click", function () {
+        var tx = view;
+        if (!tx.re && !tx.saved) {
+          tx = draft();
+          if (tx.total <= 0) {
+            bar("Isi barang atau nominal tagihan terlebih dahulu.");
+            return;
+          }
+          tx.saved = true;
+          S.hist.unshift(tx);
+          S.n++;
+          save();
+          vals = {};
+          items = [{ n: "", q: 1, p: 0 }];
+          drawForm();
+          pv(tx);
+        }
+        kirimRawBT(tx);
+      });
       $("print").addEventListener("click", function () {
         var tx = view;
         if (!tx.re && !tx.saved) {
