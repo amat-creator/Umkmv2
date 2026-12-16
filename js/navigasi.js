@@ -14,7 +14,7 @@
     function bukaSubHalaman(sub) { 
         document.getElementById('main-menu-grid').style.display = 'none';
         
-        let allSub = ['sub-pengeluaran','sub-pemasukan','sub-log-mutasi','sub-kategori','sub-analisa-kategori','sub-grafik','sub-pelanggan','sub-alokasi','sub-dompet','sub-portal','sub-wa','sub-backup','sub-tema','sub-dompet-detail','sub-riwayat','sub-mutasi','sub-struk-manual','sub-rapor-pelanggan','sub-catatan','sub-jadwal'];
+        let allSub = ['sub-pengeluaran','sub-pemasukan','sub-log-mutasi','sub-kategori','sub-analisa-kategori','sub-grafik','sub-pelanggan','sub-alokasi','sub-dompet','sub-portal','sub-wa','sub-backup','sub-tema','sub-dompet-detail','sub-riwayat','sub-mutasi','sub-struk-manual','sub-rapor-pelanggan','sub-catatan','sub-jadwal','sub-voucher'];
         allSub.forEach(s => { let el = document.getElementById(s); if(el) el.style.display = 'none'; });
 
         document.getElementById(sub).style.display = 'block'; 
@@ -51,6 +51,7 @@
         if(sub==='sub-catatan') { jd="Catatan Bebas"; renderCatatanList(); }
         if(sub==='sub-pemasukan') { jd="Pemasukan"; document.getElementById('pemasukanTgl').value = ambilTanggal(); renderPemasukanList(); }
         if(sub==='sub-log-mutasi') { jd="Riwayat Mutasi Dompet"; renderLogMutasiDompet(); }
+        if(sub==='sub-voucher') { jd="Kelola Voucher"; renderDaftarVoucher(); }
         document.getElementById('judulHalaman').innerText = jd; 
         window.scrollTo({ top: 0, behavior: 'smooth' }); 
     }
@@ -89,7 +90,7 @@
     }
     
                 function kembaliKeMenu() { 
-        let allSub = ['sub-pengeluaran','sub-pemasukan','sub-log-mutasi','sub-kategori','sub-grafik','sub-pelanggan','sub-alokasi','sub-dompet','sub-portal','sub-wa','sub-backup','sub-tema','sub-dompet-detail','sub-riwayat','sub-mutasi','sub-struk-manual','sub-rapor-pelanggan','sub-catatan','sub-jadwal'];
+        let allSub = ['sub-pengeluaran','sub-pemasukan','sub-log-mutasi','sub-kategori','sub-grafik','sub-pelanggan','sub-alokasi','sub-dompet','sub-portal','sub-wa','sub-backup','sub-tema','sub-dompet-detail','sub-riwayat','sub-mutasi','sub-struk-manual','sub-rapor-pelanggan','sub-catatan','sub-jadwal','sub-voucher'];
         allSub.forEach(s => { let el = document.getElementById(s); if(el) el.style.display = 'none'; });
         
         if(document.getElementById('sub-analisa-kategori')) document.getElementById('sub-analisa-kategori').style.display = 'none';
@@ -102,7 +103,7 @@
     function bukaPencarian(tipe) { 
         modePencarian = tipe; 
         document.getElementById('modal-pencarian').classList.add('active'); 
-        document.getElementById('judulPencarian').innerText = (tipe.includes('produk')) ? 'Pencarian Produk' : 'Pencarian Pelanggan'; 
+        document.getElementById('judulPencarian').innerText = tipe.includes('voucher') ? 'Pencarian Voucher' : ((tipe.includes('produk')) ? 'Pencarian Produk' : 'Pencarian Pelanggan'); 
         let input = document.getElementById('inputPencarian'); 
         input.value = ''; 
         filterPencarian(); 
@@ -121,6 +122,11 @@
             let data = db.produk.map((p, i) => ({...p, idAsli: p.id})).filter(p => p.nama.toLowerCase().replace(/[^a-z0-9]/gi, '').includes(kw));
             if(data.length) html = data.map(p => `<div class="search-item" onclick="pilihProduk('${p.idAsli}', '${p.nama.replace(/'/g, "\\'").replace(/"/g, "&quot;")}', ${p.modal || 0}, ${p.harga || 0}, ${p.modalReseller || p.modal || 0}, ${p.hargaReseller || p.harga || 0}, '${p.dompetModal || 'none'}', '${p.dompetMasuk || 'none'}', '${p.dompetModalReseller || 'none'}', '${p.dompetMasukReseller || 'none'}')"><b>${p.nama}</b><span class="text-blue text-small">Rp ${formatRupiah(p.harga)}</span></div>`).join('');
             else html = `<div class="text-small text-center" style="padding:20px;">Pencarian tidak ditemukan.</div>`;
+        }
+        else if (modePencarian.startsWith('voucher')) {
+            let data = db.voucher.map((v, i) => ({...v, idAsli: v.id})).filter(v => v.nama.toLowerCase().replace(/[^a-z0-9]/gi, '').includes(kw) && Number(v.stok) > 0);
+            if(data.length) html = data.map(v => `<div class="search-item" onclick="pilihVoucherKasir('${v.idAsli}', '${v.nama.replace(/'/g, "\\'").replace(/"/g, "&quot;")}', ${v.modal || 0}, ${v.harga || 0}, '${v.dompetModal || 'none'}', '${v.dompetMasuk || 'none'}')"><b>🎟️ ${v.nama}</b><span class="text-blue text-small">Rp ${formatRupiah(v.harga)} · Stok ${Number(v.stok)}</span></div>`).join('');
+            else html = `<div class="text-small text-center" style="padding:20px;">Voucher tidak ditemukan / stok habis.</div>`;
         }
         else if (modePencarian.startsWith('pelanggan')) {
             let data = db.pelanggan.map((p, i) => ({...p, idAsli: p.id})).filter(p => { 
@@ -169,6 +175,8 @@
             document.getElementById('kasirHargaJual').value = formatRupiah(hargaFinal); 
             if(dompetModalFinal && dompetModalFinal !== 'none') document.getElementById('kasirDompetModal').value = dompetModalFinal;
             if(dompetMasukFinal && dompetMasukFinal !== 'none') document.getElementById('kasirDompetMasuk').value = dompetMasukFinal;
+            if(document.getElementById('kasirVoucherId')) document.getElementById('kasirVoucherId').value = '';
+            if(document.getElementById('kasirSimpanProduk')) document.getElementById('kasirSimpanProduk').disabled = false;
         }
         tutupPencarian(); 
     }

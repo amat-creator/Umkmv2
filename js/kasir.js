@@ -32,6 +32,8 @@
 
             let isBaru = false, isUpdate = false;
             let existing = db.produk.find(p => p.nama.toLowerCase() === nmProd.toLowerCase());
+            let elVoucherId = document.getElementById('kasirVoucherId');
+            let voucherSel = (elVoucherId && elVoucherId.value) ? db.voucher.find(v => String(v.id) === String(elVoucherId.value)) : null;
             let pesanStokMenipis = '';
             // Barang titipan: modal = setoran ke pemilik, TIDAK memotong dompet. Jalur ikut pengaturan produk.
             if(existing && existing.titipanPemilik) {
@@ -41,8 +43,11 @@
             if(existing && produkPakaiStok(existing) && Number(existing.stok) < qty) {
                 return alert(`⛔ Stok "${existing.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(existing.stok))}\nYang mau dijual: ${qty}\n\nTambah stok dulu lewat menu Produk (tombol ➕ Stok) kalau kamu baru kulakan.`);
             }
+            if(voucherSel && Number(voucherSel.stok) < qty) {
+                return alert(`⛔ Stok voucher "${voucherSel.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(voucherSel.stok))}\nYang mau dijual: ${qty}\n\nAmbil/tambah stok dulu lewat menu Kelola Voucher.`);
+            }
 
-            if(document.getElementById('kasirSimpanProduk').checked) {
+            if(!voucherSel && document.getElementById('kasirSimpanProduk').checked) {
                 if(!existing) {
                     db.produk.push({ id: Date.now(), nama: nmProd, kategoriId: 'umum', modal: m, harga: j, dompetModal: dModalId, dompetMasuk: dMasukId, jenis: 'Digital' });
                 } else {
@@ -94,6 +99,7 @@
                     diskon: diskonBarisIni 
                 };
                 if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; }
+                if(voucherSel) { voucherSel.stok = Number(voucherSel.stok) - qPerItem; tr.stokVoucherId = voucherSel.id; tr.stokQty = qPerItem; tr.jenisItem = 'Voucher'; }
                 if(existing && existing.titipanPemilik) { tr.titipanPemilik = existing.titipanPemilik; }
                 db.transaksi.push(tr);
                 if(stat !== 'Lunas') tambahUtangOtomatis(tr);
@@ -179,7 +185,14 @@
                 if(sisaStok === 0) pesanStokMenipis = `📦 Stok "${existing.nama}" sekarang HABIS (0).`;
                 else if(batas > 0 && sisaStok <= batas) pesanStokMenipis = `📦 Stok "${existing.nama}" menipis: sisa ${sisaStok} (batas peringatan ${batas}).`;
             }
+            if(voucherSel) {
+                let sisaStokV = Number(voucherSel.stok), batasV = Number(voucherSel.stokMin) || 0;
+                if(sisaStokV === 0) pesanStokMenipis = `🎟️ Stok voucher "${voucherSel.nama}" sekarang HABIS (0).`;
+                else if(batasV > 0 && sisaStokV <= batasV) pesanStokMenipis = `🎟️ Stok voucher "${voucherSel.nama}" menipis: sisa ${sisaStokV} (batas peringatan ${batasV}).`;
+            }
             document.getElementById('kasirNamaProduk').value = ''; document.getElementById('kasirHargaModal').value = ''; document.getElementById('kasirHargaJual').value = ''; document.getElementById('kasirJumlah').value = '1';
+            if(document.getElementById('kasirVoucherId')) document.getElementById('kasirVoucherId').value = '';
+            if(document.getElementById('kasirSimpanProduk')) document.getElementById('kasirSimpanProduk').disabled = false;
             if(document.getElementById('kasirDiskon')) document.getElementById('kasirDiskon').value = '';
             if(document.getElementById('kasirBiayaAdmin')) document.getElementById('kasirBiayaAdmin').value = '';
             if(document.getElementById('wadahDepositKasir')) { document.getElementById('wadahDepositKasir').style.display = 'none'; document.getElementById('wadahDepositKasir').innerHTML = ''; }
