@@ -762,6 +762,22 @@
                 </div>
                 <label class="text-small">Ingatkan kalau stok sisa:</label>
                 <input type="text" inputmode="numeric" id="voucherStokMin" placeholder="Contoh: 5 (opsional)">
+                <div style="background:#fff3cd; padding:10px; border-radius:8px; border:1px solid #ffeeba; margin-top:10px;">
+                    <label class="text-small" style="font-weight:bold; color:#856404;">⏰ Masa Aktif Voucher (opsional):</label>
+                    <select id="voucherMasaAktifMode" onchange="toggleInputMasaAktif()" style="margin-bottom:5px;">
+                        <option value="">Tanpa Masa Aktif</option>
+                        <option value="hari">Jumlah Hari (dihitung dari tanggal "Ambil Voucher")</option>
+                        <option value="tanggal">Tanggal Tetap (sama untuk semua stok)</option>
+                    </select>
+                    <div id="wadahMasaAktifHari" style="display:none;">
+                        <label class="text-small">Aktif selama berapa hari sejak diambil:</label>
+                        <input type="text" inputmode="numeric" id="voucherMasaAktifHari" placeholder="Contoh: 30" style="margin-bottom:0;">
+                    </div>
+                    <div id="wadahMasaAktifTanggal" style="display:none;">
+                        <label class="text-small">Kadaluarsa pada tanggal:</label>
+                        <input type="date" id="voucherMasaAktifTanggal" style="margin-bottom:0;">
+                    </div>
+                </div>
                 <div style="background:#eef2f5; padding:10px; border-radius:8px; border:1px solid #d1e3f8; margin-top:10px; margin-bottom:10px;">
                     <label class="text-small text-red" style="font-weight:bold;">💼 Modal Diambil Dari (saat "Ambil Voucher"):</label>
                     <select id="voucherDompetModal" style="background:#ffebee; border-color:#dc3545; font-weight:bold;"></select>
