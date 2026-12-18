@@ -312,6 +312,26 @@
         </div>
     </div>
 
+    <div id="modal-edit-voucher" class="modal-popup">
+        <div class="popup-content">
+            <h4 style="margin-bottom: 10px;">✏️ Edit Voucher</h4>
+            <input type="hidden" id="evId">
+            <label class="text-small" style="text-align:left; display:block;">Nama Voucher:</label>
+            <input type="text" id="evNama">
+            <label class="text-small" style="text-align:left; display:block;">Potongan Modal per Lembar (Rp):</label>
+            <input type="text" inputmode="numeric" id="evPotongan" oninput="formatInputRupiah(event)">
+            <label class="text-small" style="text-align:left; display:block;">Harga Beli per Lembar (Rp):</label>
+            <input type="text" inputmode="numeric" id="evHarga" oninput="formatInputRupiah(event)">
+            <label class="text-small" style="text-align:left; display:block;">Sisa Stok (lembar):</label>
+            <input type="text" inputmode="numeric" id="evStok" oninput="formatInputRupiah(event)">
+            <div class="text-small" style="margin-top:6px; color:#666;">Perubahan hanya berlaku untuk pemakaian berikutnya. Transaksi lama tidak berubah.</div>
+            <div class="grid-2" style="margin-top: 15px;">
+                <button type="button" class="btn-green" onclick="simpanEditVoucher()">Simpan</button>
+                <button type="button" class="btn-red" onclick="document.getElementById('modal-edit-voucher').classList.remove('active'); bukaBeliVoucher()">Batal</button>
+            </div>
+        </div>
+    </div>
+
     <div id="modal-pilih-voucher" class="modal-popup">
         <div class="popup-content">
             <h4 style="margin-bottom: 10px;">🎟️ Pilih Voucher</h4>
