@@ -287,6 +287,29 @@
 </div>
 
 
+    <div id="modal-beli-voucher" class="modal-popup">
+        <div class="popup-content">
+            <h4 style="margin-bottom: 10px;">🎟️ Beli Voucher</h4>
+            <form onsubmit="eksekusiBeliVoucher(event)">
+                <label class="text-small" style="text-align:left; display:block; color:#dc3545; font-weight:bold;">Dibayar dari Dompet (Berkurang):</label>
+                <select id="bvDari" style="background:#ffebee; border-color:#dc3545;"></select>
+                <label class="text-small" style="text-align:left; display:block; margin-top:10px;">Uang yang Dibayar (Rp):</label>
+                <input type="text" inputmode="numeric" id="bvBayar" placeholder="Contoh: 95.000" oninput="formatInputRupiah(event)" required>
+                <div style="text-align:center; margin: 5px 0;">⬇️</div>
+                <label class="text-small" style="text-align:left; display:block; color:#28a745; font-weight:bold;">Masuk ke Dompet Voucher (Bertambah):</label>
+                <select id="bvKe" onchange="ubahTujuanVoucher()" style="background:#e8f5e9; border-color:#28a745;"></select>
+                <input type="text" id="bvNamaBaru" placeholder="Nama dompet voucher baru, misal: Voucher PLN" style="margin-top:6px;">
+                <label class="text-small" style="text-align:left; display:block; margin-top:10px;">Nilai Voucher yang Masuk (Rp):</label>
+                <input type="text" inputmode="numeric" id="bvNilai" placeholder="Contoh: 100.000" oninput="formatInputRupiah(event)" required>
+                <div id="bvInfo" class="text-small" style="margin-top:8px; color:#28a745; font-weight:bold;"></div>
+                <div class="grid-2" style="margin-top: 15px;">
+                    <button type="submit" class="btn-green">🎟️ Beli</button>
+                    <button type="button" class="btn-red" onclick="document.getElementById('modal-beli-voucher').classList.remove('active')">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="modal-mutasi" class="modal-popup">
         <div class="popup-content">
             <h4 style="margin-bottom: 10px;">🔄 Mutasi Pindah Saldo</h4>
@@ -402,11 +425,9 @@
                 <input type="date" id="kasirTanggal" required style="border-color: var(--primary); background: #f0f8ff;">
                 
                 <label class="text-small">Nama Produk / Jasa:</label>
-                <input type="hidden" id="kasirVoucherId" value="">
                 <div style="display: flex; gap: 8px; margin-bottom: 5px;">
-                    <input type="text" id="kasirNamaProduk" placeholder="Contoh: Edit Foto / Top Up" required style="margin-bottom: 0;" oninput="document.getElementById('kasirVoucherId').value=''; if(document.getElementById('kasirSimpanProduk')) document.getElementById('kasirSimpanProduk').disabled=false;">
+                    <input type="text" id="kasirNamaProduk" placeholder="Contoh: Edit Foto / Top Up" required style="margin-bottom: 0;">
                     <button type="button" class="btn-outline" style="width: auto; margin-bottom: 0; padding: 10px 15px;" onclick="bukaPencarian('produk')">🔍 Cari</button>
-                    <button type="button" class="btn-warning" style="width: auto; margin-bottom: 0; padding: 10px 15px; border:none;" onclick="bukaPencarian('voucher-kasir')">🎟️ Voucher</button>
                 </div>
                 <label style="display:flex; align-items:center; font-size:11px; margin-bottom: 15px; background: #fff3cd; padding: 6px 10px; border-radius: 6px; border: 1px solid #ffeeba;">
                     <input type="checkbox" id="kasirSimpanProduk" checked style="width:auto; margin:0 8px 0 0;"><b style="color: #856404;">Simpan Baru / Update Data Master Produk</b>
@@ -673,7 +694,6 @@
 
             <div class="menu-section-title">📦 Produk & Pelanggan</div>
             <div class="menu-btn" onclick="bukaSubHalaman('sub-kategori')"><span>🗂️</span>Kategori Prod.</div>
-            <div class="menu-btn" onclick="bukaSubHalaman('sub-voucher')"><span>🎟️</span>Kelola Voucher</div>
             <div class="menu-btn" onclick="bukaSubHalaman('sub-pelanggan')"><span>👥</span>Pelanggan</div>
             <div class="menu-btn" onclick="bukaSubHalaman('sub-rapor-pelanggan')"><span>👑</span>Rapor Pelanggan</div>
             <div class="menu-btn" onclick="bukaHalaman('utang', null, 'Kasbon (Utang & Piutang)')"><span>📒</span>Kasbon</div>
@@ -747,52 +767,6 @@
             </div>
             
             <div id="listJadwal"></div>
-        </div>
-
-        <div id="sub-voucher" class="card" style="display:none;">
-            <button type="button" class="btn-outline btn-back" onclick="kembaliKeMenu()">⬅ Kembali</button>
-            <h4 id="judulFormVoucher">Tambah Voucher Baru</h4>
-            <p class="text-small" style="margin-bottom:10px;">Voucher tanpa kode unik — cukup dicatat stok & pemakaiannya, seperti Produk biasa. Stok hanya bertambah lewat tombol "➕ Ambil Voucher" di bawah (dompet ikut kepotong).</p>
-            <form onsubmit="eksekusiSimpanVoucher(event)" style="margin-top:10px;">
-                <input type="hidden" id="editVoucherId" value="">
-                <input type="text" id="namaVoucher" placeholder="Nama Voucher (Cth: Voucher WiFi 1 Jam)" required>
-                <div class="grid-2">
-                    <div><label class="text-small">Modal per Voucher:</label><input type="text" inputmode="numeric" id="voucherHargaModal" placeholder="0" oninput="formatInputRupiah(event)" required></div>
-                    <div><label class="text-small">Jual per Voucher:</label><input type="text" inputmode="numeric" id="voucherHargaJual" placeholder="0" oninput="formatInputRupiah(event)" required></div>
-                </div>
-                <label class="text-small">Ingatkan kalau stok sisa:</label>
-                <input type="text" inputmode="numeric" id="voucherStokMin" placeholder="Contoh: 5 (opsional)">
-                <div style="background:#fff3cd; padding:10px; border-radius:8px; border:1px solid #ffeeba; margin-top:10px;">
-                    <label class="text-small" style="font-weight:bold; color:#856404;">⏰ Masa Aktif Voucher (opsional):</label>
-                    <select id="voucherMasaAktifMode" onchange="toggleInputMasaAktif()" style="margin-bottom:5px;">
-                        <option value="">Tanpa Masa Aktif</option>
-                        <option value="hari">Jumlah Hari (dihitung dari tanggal "Ambil Voucher")</option>
-                        <option value="tanggal">Tanggal Tetap (sama untuk semua stok)</option>
-                    </select>
-                    <div id="wadahMasaAktifHari" style="display:none;">
-                        <label class="text-small">Aktif selama berapa hari sejak diambil:</label>
-                        <input type="text" inputmode="numeric" id="voucherMasaAktifHari" placeholder="Contoh: 30" style="margin-bottom:0;">
-                    </div>
-                    <div id="wadahMasaAktifTanggal" style="display:none;">
-                        <label class="text-small">Kadaluarsa pada tanggal:</label>
-                        <input type="date" id="voucherMasaAktifTanggal" style="margin-bottom:0;">
-                    </div>
-                </div>
-                <div style="background:#eef2f5; padding:10px; border-radius:8px; border:1px solid #d1e3f8; margin-top:10px; margin-bottom:10px;">
-                    <label class="text-small text-red" style="font-weight:bold;">💼 Modal Diambil Dari (saat "Ambil Voucher"):</label>
-                    <select id="voucherDompetModal" style="background:#ffebee; border-color:#dc3545; font-weight:bold;"></select>
-                    <label class="text-small text-green" style="font-weight:bold;">📥 Uang Hasil Jual Masuk Ke (di Kasir):</label>
-                    <select id="voucherDompetMasuk" style="background:#e8f5e9; border-color:#28a745; font-weight:bold; margin-bottom:0;"></select>
-                </div>
-                <div class="grid-2">
-                    <button type="submit" id="btnSubmitVoucher" class="btn-green">Tambah Voucher</button>
-                    <button type="button" id="btnBatalEditVoucher" class="btn-outline" style="display:none;" onclick="batalEditVoucher()">Batal Edit</button>
-                </div>
-            </form>
-            <hr style="margin:15px 0; border:0; border-top:1px dashed #ccc;">
-            <h4 style="margin-bottom:10px;">Daftar Voucher</h4>
-            <input type="text" id="cariVoucherListInput" placeholder="🔍 Cari nama voucher..." oninput="renderDaftarVoucher()" style="border-color: var(--primary); background:#f0f8ff;">
-            <div id="listVoucher"></div>
         </div>
 
         <div id="sub-rapor-pelanggan" class="card" style="display:none;">
@@ -1371,6 +1345,7 @@
             <div class="flex-between" style="margin-bottom:10px;">
                 <h4>Daftar Dompet</h4>
                 <button type="button" class="btn-outline" style="width:auto; margin:0; padding:8px 12px; font-size:12px; border-color:#007bff; color:#007bff;" onclick="bukaModalMutasi()">🔄 Pindah Saldo</button>
+                <button type="button" class="btn-outline" style="width:auto; margin:0; padding:8px 12px; font-size:12px; border-color:#28a745; color:#28a745;" onclick="bukaBeliVoucher()">🎟️ Beli Voucher</button>
             </div>
             <div class="flex-between" style="background: #f8f9fa; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee;">
                 <label style="display: flex; align-items: center; font-size: 13px; font-weight: bold; cursor: pointer;">
@@ -1627,7 +1602,6 @@
 <script src="js/kasir.js"></script>
 <script src="js/kasbon.js"></script>
 <script src="js/produk.js"></script>
-<script src="js/voucher.js"></script>
 <script src="js/pelanggan.js"></script>
 <script src="js/dompet.js"></script>
 <script src="js/laporan.js"></script>
