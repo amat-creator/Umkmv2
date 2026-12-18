@@ -311,6 +311,57 @@
         alert(`Berhasil pindah saldo Rp ${formatRupiah(nominal)} dari ${dDari.nama} ke ${dKe.nama}!`);
     }
 
+
+    // ===== Beli Voucher: bayar dari satu dompet, nilai masuk ke dompet voucher =====
+    function bukaBeliVoucher() {
+        if(db.dompet.length < 1) return alert("Buat dompet dulu!");
+        let opsi = db.dompet.map(x => `<option value="${x.id}">${x.nama} (Rp ${formatRupiah(x.saldo)})</option>`).join('');
+        document.getElementById('bvDari').innerHTML = opsi;
+        document.getElementById('bvKe').innerHTML = '<option value="__baru">➕ Buat dompet voucher baru</option>' + opsi;
+        document.getElementById('bvBayar').value = ''; document.getElementById('bvNilai').value = ''; document.getElementById('bvNamaBaru').value = '';
+        ubahTujuanVoucher();
+        document.getElementById('modal-beli-voucher').classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function ubahTujuanVoucher() {
+        document.getElementById('bvNamaBaru').style.display = document.getElementById('bvKe').value === '__baru' ? 'block' : 'none';
+    }
+    function eksekusiBeliVoucher(e) {
+        e.preventDefault();
+        let idDari = document.getElementById('bvDari').value;
+        let idKe = document.getElementById('bvKe').value;
+        let bayar = getAngkaMurni(document.getElementById('bvBayar').value);
+        let nilai = getAngkaMurni(document.getElementById('bvNilai').value);
+        if(bayar <= 0 || nilai <= 0) return alert("Isi uang yang dibayar dan nilai voucher!");
+        let dDari = db.dompet.find(x => String(x.id) === String(idDari));
+        if(!dDari) return alert("Dompet pembayar tidak ditemukan!");
+        let dKe;
+        if(idKe === '__baru') {
+            let nama = document.getElementById('bvNamaBaru').value.trim();
+            if(!nama) return alert("Isi nama dompet voucher baru!");
+            dKe = { id: Date.now(), nama: nama, kategori: 'Bank Digital', saldo: 0, pecahan: [] };
+        } else {
+            dKe = db.dompet.find(x => String(x.id) === String(idKe));
+            if(!dKe) return alert("Dompet voucher tidak ditemukan!");
+            if(String(dKe.id) === String(dDari.id)) return alert("Dompet pembayar dan dompet voucher tidak boleh sama!");
+        }
+        if(dDari.saldo < bayar) {
+            if(!confirm(`Saldo ${dDari.nama} kurang dari uang yang dibayar. Lanjutkan jadi minus?`)) return;
+        }
+        if(idKe === '__baru') db.dompet.push(dKe);
+        dDari.saldo -= bayar;
+        dKe.saldo += nilai;
+        if(!db.mutasiManual) db.mutasiManual = [];
+        db.mutasiManual.push({
+            id: Date.now() + Math.random(), tanggal: ambilTanggal(),
+            dariId: dDari.id, dariNama: dDari.nama, keId: dKe.id, keNama: dKe.nama,
+            nominal: bayar, nilaiMasuk: nilai, voucher: true
+        });
+        simpanData();
+        document.getElementById('modal-beli-voucher').classList.remove('active');
+        alert(`Berhasil! ${dDari.nama} berkurang Rp ${formatRupiah(bayar)}, ${dKe.nama} bertambah Rp ${formatRupiah(nilai)}.` + (nilai > bayar ? `\nPotongan belimu Rp ${formatRupiah(nilai - bayar)}.` : ''));
+    }
+
     function bukaDetailDompet(id) {
         idDompetAktif = String(id); let d = db.dompet.find(x => String(x.id) === String(id)); if(!d) return;
         document.getElementById('sub-dompet').style.display = 'none'; document.getElementById('sub-dompet-detail').style.display = 'block';
@@ -654,10 +705,11 @@
         if (Array.isArray(db.mutasiManual)) {
             db.mutasiManual.forEach(m => {
                 if (m.tanggal >= tglMulai && m.tanggal <= tglAkhir) {
-                    aliranDana.push({ tgl: m.tanggal, ket: "🔄 Pindah Saldo ke " + m.keNama, tipe: 'OUT', nominal: m.nominal, dId: m.dariId });
-                    aliranDana.push({ tgl: m.tanggal, ket: "🔄 Terima Pindah Saldo dari " + m.dariNama, tipe: 'IN', nominal: m.nominal, dId: m.keId });
+                    let nMasuk = m.nilaiMasuk != null ? Number(m.nilaiMasuk) : Number(m.nominal);
+                    aliranDana.push({ tgl: m.tanggal, ket: m.voucher ? "🎟️ Beli Voucher (" + m.keNama + ")" : "🔄 Pindah Saldo ke " + m.keNama, tipe: 'OUT', nominal: m.nominal, dId: m.dariId });
+                    aliranDana.push({ tgl: m.tanggal, ket: m.voucher ? "🎟️ Voucher masuk dari " + m.dariNama : "🔄 Terima Pindah Saldo dari " + m.dariNama, tipe: 'IN', nominal: nMasuk, dId: m.keId });
                     totalOut += Number(m.nominal);
-                    totalIn += Number(m.nominal);
+                    totalIn += nMasuk;
                 }
             });
         }
