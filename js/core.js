@@ -463,6 +463,8 @@ let salPortal = sal;
 
 if (db.simulasi.piutang) salPortal += modalDiKasbon;
 if (db.simulasi.untungKasbon) salPortal += untungDiKasbon;
+let nilaiVoucher = (db.voucher || []).reduce((s, v) => s + (Number(v.stok) || 0) * (Number(v.beli) || 0), 0);
+if (db.simulasi.voucher) salPortal += nilaiVoucher;
 if (db.simulasi.utang) salPortal -= totalUtang;
 
         let elBadge = document.getElementById('badge-header-saldo');
@@ -504,6 +506,10 @@ if (db.simulasi.utang) salPortal -= totalUtang;
             formatRupiah(untungDiKasbon);
     }
 
+    if(document.getElementById('portal-nilai-voucher')) {
+        document.getElementById('portal-nilai-voucher').innerText = formatRupiah(nilaiVoucher);
+    }
+
     if(document.getElementById('portal-angka-utang')) {
         document.getElementById('portal-angka-utang').innerText =
             formatRupiah(totalUtang);
@@ -524,6 +530,8 @@ if (db.simulasi.utang) salPortal -= totalUtang;
         document.getElementById('cb-portal-untung').checked =
             db.simulasi.untungKasbon || false;
     }
+
+    if(document.getElementById('cb-portal-voucher')) document.getElementById('cb-portal-voucher').checked = db.simulasi.voucher || false;
 
     document.getElementById('cb-portal-utang').checked =
         db.simulasi.utang;

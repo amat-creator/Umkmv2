@@ -191,6 +191,7 @@
         db.simulasi.piutang = document.getElementById('cb-portal-piutang').checked; 
         db.simulasi.untungKasbon = document.getElementById('cb-portal-untung') ? document.getElementById('cb-portal-untung').checked : false;
         db.simulasi.utang = document.getElementById('cb-portal-utang').checked; 
+        db.simulasi.voucher = document.getElementById('cb-portal-voucher') ? document.getElementById('cb-portal-voucher').checked : false;
         db.simulasi.terapkanKeHeader = document.getElementById('cb-portal-header').checked;
         simpanData(); 
     }
