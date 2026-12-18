@@ -320,12 +320,41 @@
         ['bvNama','bvPotongan','bvJumlah','bvHarga'].forEach(i => document.getElementById(i).value = '');
         document.getElementById('bvDaftarNama').innerHTML = db.voucher.map(v => `<option value="${v.nama}">`).join('');
         document.getElementById('bvStok').innerHTML = db.voucher.length
-            ? '<b>Stok voucher sekarang:</b><br>' + db.voucher.map(v => `🎟️ ${v.nama}: sisa <b>${v.stok}</b> (potong Rp ${formatRupiah(v.potongan)})`).join('<br>')
+            ? '<b>Stok voucher sekarang:</b><br>' + db.voucher.map(v => `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;"><span>🎟️ ${v.nama}: sisa <b>${v.stok}</b> (potong Rp ${formatRupiah(v.potongan)}, beli Rp ${formatRupiah(v.beli)})</span><span style="white-space:nowrap;"><button type="button" class="btn-outline" style="width:auto; margin:0 2px; padding:3px 8px; font-size:11px;" onclick="bukaEditVoucher('${v.id}')">✏️</button><button type="button" class="btn-red" style="width:auto; margin:0 2px; padding:3px 8px; font-size:11px;" onclick="hapusVoucher('${v.id}')">🗑️</button></span></div>`).join('')
             : 'Belum ada voucher.';
         ['bvJumlah','bvHarga','bvPotongan'].forEach(i => document.getElementById(i).oninput = function(ev) { formatInputRupiah(ev); infoBeliVoucher(); });
         infoBeliVoucher();
         document.getElementById('modal-beli-voucher').classList.add('active');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function bukaEditVoucher(id) {
+        let v = (db.voucher || []).find(x => String(x.id) === String(id)); if(!v) return;
+        document.getElementById('evId').value = v.id;
+        document.getElementById('evNama').value = v.nama;
+        document.getElementById('evPotongan').value = formatRupiah(v.potongan);
+        document.getElementById('evHarga').value = formatRupiah(v.beli);
+        document.getElementById('evStok').value = formatRupiah(v.stok);
+        document.getElementById('modal-beli-voucher').classList.remove('active');
+        document.getElementById('modal-edit-voucher').classList.add('active');
+    }
+    function simpanEditVoucher() {
+        let v = (db.voucher || []).find(x => String(x.id) === String(document.getElementById('evId').value)); if(!v) return;
+        let nama = document.getElementById('evNama').value.trim();
+        let pot = getAngkaMurni(document.getElementById('evPotongan').value);
+        if(!nama || pot <= 0) return alert("Isi nama dan potongan voucher!");
+        v.nama = nama; v.potongan = pot;
+        v.beli = getAngkaMurni(document.getElementById('evHarga').value);
+        v.stok = getAngkaMurni(document.getElementById('evStok').value);
+        simpanData();
+        document.getElementById('modal-edit-voucher').classList.remove('active');
+        bukaBeliVoucher();
+    }
+    function hapusVoucher(id) {
+        let v = (db.voucher || []).find(x => String(x.id) === String(id)); if(!v) return;
+        if(!confirm(`Hapus voucher "${v.nama}" dari daftar?\n\nSaldo dompet tidak ikut kembali. Transaksi lama tidak berubah.`)) return;
+        db.voucher = db.voucher.filter(x => String(x.id) !== String(id));
+        simpanData();
+        bukaBeliVoucher();
     }
     function infoBeliVoucher() {
         let n = getAngkaMurni(document.getElementById('bvJumlah').value), h = getAngkaMurni(document.getElementById('bvHarga').value), p = getAngkaMurni(document.getElementById('bvPotongan').value);
