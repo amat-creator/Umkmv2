@@ -1,6 +1,32 @@
 // ===== kasir.js : Transaksi, riwayat, edit transaksi =====
 
 
+    // ===== Voucher di Kasir: potong modal, harga jual tetap =====
+    function bukaPilihVoucher() {
+        let ada = (db.voucher || []).filter(v => Number(v.stok) > 0);
+        document.getElementById('listPilihVoucher').innerHTML = ada.length
+            ? ada.map(v => `<button type="button" class="btn-outline" style="display:block; width:100%; text-align:left; margin-bottom:6px;" onclick="pilihVoucherKasir('${v.id}')">🎟️ <b>${v.nama}</b><br><span style="font-size:11px;">Potong modal Rp ${formatRupiah(v.potongan)} · sisa ${v.stok} lembar</span></button>`).join('')
+            : '<div class="text-small">Belum ada voucher yang tersedia. Beli dulu di halaman Dompet (🎟️ Beli Voucher).</div>';
+        document.getElementById('modal-pilih-voucher').classList.add('active');
+    }
+    function pilihVoucherKasir(id) {
+        document.getElementById('kasirVoucherId').value = id;
+        document.getElementById('modal-pilih-voucher').classList.remove('active');
+        tampilVoucherKasir();
+    }
+    function lepasVoucherKasir() { document.getElementById('kasirVoucherId').value = ''; tampilVoucherKasir(); }
+    function tampilVoucherKasir() {
+        let el = document.getElementById('kasirInfoVoucher'), id = document.getElementById('kasirVoucherId').value;
+        let v = id ? (db.voucher || []).find(x => String(x.id) === String(id)) : null;
+        if(!v) { el.style.display = 'none'; el.innerHTML = ''; return; }
+        let m = getAngkaMurni(document.getElementById('kasirHargaModal').value), j = getAngkaMurni(document.getElementById('kasirHargaJual').value);
+        let pot = Math.min(Number(v.potongan), m || Number(v.potongan));
+        let info = m > 0 ? `<br>Modal Rp ${formatRupiah(m)} → <b>Rp ${formatRupiah(m - pot)}</b> (per barang)` + (j > 0 ? `<br>Untung per barang: <b>Rp ${formatRupiah(j - (m - pot) - Number(v.beli))}</b> <span style="color:#666;">(sudah dikurangi harga beli voucher Rp ${formatRupiah(v.beli)})</span>` : '') : '<br>Isi harga modal untuk melihat hasilnya.';
+        el.style.display = 'block';
+        el.innerHTML = `🎟️ <b>${v.nama}</b> dipakai (sisa ${v.stok}) <button type="button" class="btn-red" style="width:auto; padding:2px 8px; font-size:11px; margin:0 0 0 6px;" onclick="lepasVoucherKasir()">Lepas</button>${info}`;
+    }
+    document.addEventListener('input', function(e) { if(e.target && (e.target.id === 'kasirHargaModal' || e.target.id === 'kasirHargaJual')) tampilVoucherKasir(); });
+
     function eksekusiKasir(e) {
         e.preventDefault();
         try {
@@ -28,12 +54,18 @@
             if(!tgl) return alert("Pilih tanggal transaksi!");
             if(!nmProd) return alert("Nama produk tidak boleh kosong!");
             if(qty < 1) return alert("Jumlah barang minimal 1!");
+            let vKasir = null, potPerItem = 0, beliPerItem = 0;
+            let idVch = document.getElementById('kasirVoucherId') ? document.getElementById('kasirVoucherId').value : '';
+            if(idVch) {
+                vKasir = (db.voucher || []).find(x => String(x.id) === String(idVch));
+                if(!vKasir) return alert("Voucher tidak ditemukan. Pilih ulang voucher.");
+                if(Number(vKasir.stok) < qty) return alert(`⛔ Stok voucher "${vKasir.nama}" tidak cukup.\n\nSisa: ${vKasir.stok} lembar\nDibutuhkan: ${qty} lembar (1 lembar per barang)`);
+                potPerItem = Math.min(Number(vKasir.potongan), m); beliPerItem = Number(vKasir.beli) || 0;
+            }
             if(diskon > (j * qty)) return alert("Waduh, Diskon tidak boleh lebih besar dari harga jual total!");
 
             let isBaru = false, isUpdate = false;
             let existing = db.produk.find(p => p.nama.toLowerCase() === nmProd.toLowerCase());
-            let elVoucherId = document.getElementById('kasirVoucherId');
-            let voucherSel = (elVoucherId && elVoucherId.value) ? db.voucher.find(v => String(v.id) === String(elVoucherId.value)) : null;
             let pesanStokMenipis = '';
             // Barang titipan: modal = setoran ke pemilik, TIDAK memotong dompet. Jalur ikut pengaturan produk.
             if(existing && existing.titipanPemilik) {
@@ -43,14 +75,8 @@
             if(existing && produkPakaiStok(existing) && Number(existing.stok) < qty) {
                 return alert(`⛔ Stok "${existing.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(existing.stok))}\nYang mau dijual: ${qty}\n\nTambah stok dulu lewat menu Produk (tombol ➕ Stok) kalau kamu baru kulakan.`);
             }
-            if(voucherSel && Number(voucherSel.stok) < qty) {
-                return alert(`⛔ Stok voucher "${voucherSel.nama}" tidak cukup.\n\nStok di aplikasi: ${Math.max(0, Number(voucherSel.stok))}\nYang mau dijual: ${qty}\n\nAmbil/tambah stok dulu lewat menu Kelola Voucher.`);
-            }
-            if(voucherSel && voucherSel.tanggalKadaluarsa && voucherSel.tanggalKadaluarsa < tgl) {
-                if(!confirm(`⚠️ Voucher "${voucherSel.nama}" sudah lewat masa aktifnya (kadaluarsa ${formatTanggalIndo(voucherSel.tanggalKadaluarsa)}).\n\nTetap lanjutkan jual voucher ini?`)) return;
-            }
 
-            if(!voucherSel && document.getElementById('kasirSimpanProduk').checked) {
+            if(document.getElementById('kasirSimpanProduk').checked) {
                 if(!existing) {
                     db.produk.push({ id: Date.now(), nama: nmProd, kategoriId: 'umum', modal: m, harga: j, dompetModal: dModalId, dompetMasuk: dMasukId, jenis: 'Digital' });
                 } else {
@@ -80,9 +106,9 @@
                 let adminBarisIni = gabung ? adminVal : adminPerItem;
                 
                 let nmProdFinal = nmProd; // Nama produk tetap bersih, detail diskon akan disimpan di database variabel mandiri
-                let modalFinal = m * qPerItem;
+                let modalFinal = (m - potPerItem) * qPerItem;
                 let jualFinal = (j * qPerItem) + adminBarisIni - diskonBarisIni;
-                let untungFinal = jualFinal - modalFinal;
+                let untungFinal = jualFinal - modalFinal - (beliPerItem * qPerItem);
 
                 let tr = { 
                     id: Date.now() + i + Math.random(), 
@@ -102,7 +128,7 @@
                     diskon: diskonBarisIni 
                 };
                 if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; }
-                if(voucherSel) { voucherSel.stok = Number(voucherSel.stok) - qPerItem; tr.stokVoucherId = voucherSel.id; tr.stokQty = qPerItem; tr.jenisItem = 'Voucher'; }
+                if(vKasir) { tr.voucherId = vKasir.id; tr.voucherNama = vKasir.nama; tr.voucherQty = qPerItem; tr.voucherPotong = potPerItem * qPerItem; tr.voucherBeli = beliPerItem * qPerItem; tr.modalAwal = m * qPerItem; vKasir.stok = Number(vKasir.stok) - qPerItem; }
                 if(existing && existing.titipanPemilik) { tr.titipanPemilik = existing.titipanPemilik; }
                 db.transaksi.push(tr);
                 if(stat !== 'Lunas') tambahUtangOtomatis(tr);
@@ -188,15 +214,9 @@
                 if(sisaStok === 0) pesanStokMenipis = `📦 Stok "${existing.nama}" sekarang HABIS (0).`;
                 else if(batas > 0 && sisaStok <= batas) pesanStokMenipis = `📦 Stok "${existing.nama}" menipis: sisa ${sisaStok} (batas peringatan ${batas}).`;
             }
-            if(voucherSel) {
-                let sisaStokV = Number(voucherSel.stok), batasV = Number(voucherSel.stokMin) || 0;
-                if(sisaStokV === 0) pesanStokMenipis = `🎟️ Stok voucher "${voucherSel.nama}" sekarang HABIS (0).`;
-                else if(batasV > 0 && sisaStokV <= batasV) pesanStokMenipis = `🎟️ Stok voucher "${voucherSel.nama}" menipis: sisa ${sisaStokV} (batas peringatan ${batasV}).`;
-            }
             document.getElementById('kasirNamaProduk').value = ''; document.getElementById('kasirHargaModal').value = ''; document.getElementById('kasirHargaJual').value = ''; document.getElementById('kasirJumlah').value = '1';
-            if(document.getElementById('kasirVoucherId')) document.getElementById('kasirVoucherId').value = '';
-            if(document.getElementById('kasirSimpanProduk')) document.getElementById('kasirSimpanProduk').disabled = false;
             if(document.getElementById('kasirDiskon')) document.getElementById('kasirDiskon').value = '';
+            if(document.getElementById('kasirVoucherId')) { document.getElementById('kasirVoucherId').value = ''; tampilVoucherKasir(); }
             if(document.getElementById('kasirBiayaAdmin')) document.getElementById('kasirBiayaAdmin').value = '';
             if(document.getElementById('wadahDepositKasir')) { document.getElementById('wadahDepositKasir').style.display = 'none'; document.getElementById('wadahDepositKasir').innerHTML = ''; }
 
@@ -205,6 +225,7 @@
 
             let pesanAkhir = stat === 'Lunas' ? '✅ Lunas! Saldo masuk & modal terpotong.' : '📝 Masuk Kasbon! Modal terpotong.';
             if(pesanStokMenipis) pesanAkhir += '\n\n' + pesanStokMenipis;
+            if(vKasir) pesanAkhir += `\n(🎟️ Voucher ${vKasir.nama}: modal -Rp ${formatRupiah(potPerItem * qty)}, sisa ${vKasir.stok} lembar)`;
             if(diskon > 0) pesanAkhir += `\n(Diskon Rp ${formatRupiah(diskon)} berhasil diterapkan)`;
             if(adminVal > 0) pesanAkhir += `\n(Jasa Admin Rp ${formatRupiah(adminVal)} dipisah ke Jalur Dompet Admin)`;
             if(depositDipakai > 0) pesanAkhir += `\n(Potong Saldo Tabungan: -Rp ${formatRupiah(depositDipakai)})`;
@@ -248,7 +269,7 @@
             t.namaProduk = document.getElementById('editTransProduk').value; 
             t.modal = getAngkaMurni(document.getElementById('editTransModal').value); 
             t.total = getAngkaMurni(document.getElementById('editTransTotal').value); 
-            t.untung = t.total - t.modal; 
+            t.untung = t.total - t.modal - (Number(t.voucherBeli) || 0); 
             t.status = document.getElementById('editTransStatus').value; 
             t.dompetModal = document.getElementById('editTransDompetModal').value;
             t.dompetMasuk = document.getElementById('editTransDompetMasuk').value;
@@ -390,7 +411,7 @@ function renderDaftarTransaksiBeranda() {
 
         return `<tr><td class="text-center"><input type="checkbox" class="${sc}" value="${t.id}" style="margin:0;"></td>
         <td><b>${t.pembeli}</b><br><span style="font-size:10px;">${t.status==='Lunas'?'<span class="text-green">Lunas</span>':'<span class="text-red">Ngasbon</span>'}${sumberTrans(t)==='Pribadi' ? ' <span style="font-size:9px; background:#fff3cd; padding:1px 6px; border-radius:8px; color:#856404;">💼 Pribadi</span>' : ''}</span></td>
-        <td>${t.namaProduk} (x${t.jumlah})</td>
+        <td>${t.namaProduk} (x${t.jumlah})${t.voucherNama ? `<br><span style="font-size:10px; color:#28a745;">🎟️ ${t.voucherNama}: modal awal Rp ${formatRupiah(t.modalAwal || (t.modal + (t.voucherPotong||0)))} − Rp ${formatRupiah(t.voucherPotong || 0)}, beli voucher Rp ${formatRupiah(t.voucherBeli || 0)}</span>` : ''}</td>
         <td class="text-right">Rp ${formatRupiah(t.modal)}<br><span style="font-size:9px; color:#dc3545; display:block;">Keluar: ${nmDompetModal}</span></td>
         <td class="text-right text-blue" style="font-weight:bold;">Rp ${formatRupiah(t.total)}<br><span style="font-size:9px; color:#28a745; display:block; font-weight:normal;">Masuk: ${nmDompetMasuk}</span></td>
         <td class="text-right text-orange" style="font-weight:bold;">Rp ${formatRupiah(t.diskon || 0)}</td>

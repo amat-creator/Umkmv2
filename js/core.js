@@ -1,11 +1,11 @@
 // ===== core.js : Data (db), simpan/muat data, format, suara, update tampilan =====
 
     let db = { 
-        dompet: [], produk: [], voucher: [], pelanggan: [], transaksi: [], utang: [], alokasi: [], 
+        dompet: [], produk: [], pelanggan: [], transaksi: [], utang: [], alokasi: [], 
         kategoriProduk: [], pengeluaran: [], simulasi: { piutang: false, utang: false, terapkanKeHeader: false }, 
         templateWA: null, tema: '#007bff', filterRiwayat: 'semua', filterAlokasi: 'bulanIni', filterRiwayatCustom: {mulai: '', akhir: ''},
         strukToggle: { tanggal: true, pelanggan: true, barang: true, admin: true, total: true, alignHeader: 'center' },
-        mutasiManual: []
+        mutasiManual: [], voucher: [], beliVoucher: []
     };
     
     let filterSaatIni = 'semua';
@@ -37,17 +37,15 @@
     function produkPakaiStok(p) { return !!p && p.stok !== null && p.stok !== undefined && p.stok !== '' && !isNaN(Number(p.stok)); }
     function kembalikanStokByTransId(transId) {
         let t = db.transaksi.find(x => String(x.id) === String(transId));
-        if(!t) return;
-        if(t.stokProdukId) {
-            let p = db.produk.find(x => String(x.id) === String(t.stokProdukId));
-            if(produkPakaiStok(p)) p.stok = Number(p.stok) + (Number(t.stokQty) || 0);
-            t.stokProdukId = null;
+        if(t && t.voucherId) {
+            let v = (db.voucher || []).find(x => String(x.id) === String(t.voucherId));
+            if(v) v.stok = Number(v.stok) + (Number(t.voucherQty) || 0);
+            t.voucherId = null;
         }
-        if(t.stokVoucherId) {
-            let v = db.voucher.find(x => String(x.id) === String(t.stokVoucherId));
-            if(v) v.stok = Number(v.stok) + (Number(t.stokQty) || 0);
-            t.stokVoucherId = null;
-        }
+        if(!t || !t.stokProdukId) return;
+        let p = db.produk.find(x => String(x.id) === String(t.stokProdukId));
+        if(produkPakaiStok(p)) p.stok = Number(p.stok) + (Number(t.stokQty) || 0);
+        t.stokProdukId = null;
     }
 
     // ===== RIWAYAT SALDO TIAP DOMPET (buku besar): mencatat SETIAP perubahan saldo, dompet apa pun =====
@@ -64,6 +62,7 @@
             trans: peta(db.transaksi, t => (t.namaProduk || '') + '|' + (t.status || '')),
             peng: peta(db.pengeluaran, p => p.keterangan || ''),
             pem: peta(db.pemasukan, p => p.keterangan || ''),
+            bv: peta(db.beliVoucher, v => v.nama || ''),
             mut: peta(db.mutasiManual, m => (m.dariNama || '?') + ' → ' + (m.keNama || '?')),
             set: peta(db.setoranTitipan, s => s.pemilik || ''),
             kec: peta(db.logKecocokan, l => l.nama || ''),
@@ -82,6 +81,7 @@
         baruDari(baru.pem, lama.pem).forEach(v => k.push('Pemasukan: ' + v));
         baruDari(lama.pem, baru.pem).forEach(v => k.push('Hapus pemasukan: ' + v));
         baruDari(baru.mut, lama.mut).forEach(v => k.push('Pindah saldo ' + v));
+        baruDari(baru.bv, lama.bv).forEach(v => k.push('Beli voucher: ' + v));
         baruDari(baru.set, lama.set).forEach(v => k.push('Setor titipan ke ' + v));
         baruDari(lama.set, baru.set).forEach(v => k.push('Hapus setoran ' + v));
         baruDari(baru.kec, lama.kec).forEach(v => k.push('Cek Kecocokan: ' + v));
@@ -207,8 +207,9 @@
         if(!db.alokasi) { db.alokasi = [{ id: Date.now(), nama: 'Putar Modal', persen: 100 }]; }
         if(!db.pengeluaran) db.pengeluaran = [];
         if(!db.mutasiManual) db.mutasiManual = [];
-        if(!db.jadwal) db.jadwal = [];
         if(!db.voucher) db.voucher = [];
+        if(!db.beliVoucher) db.beliVoucher = [];
+        if(!db.jadwal) db.jadwal = [];
         if(!db.pemasukanLain) db.pemasukanLain = [];
         if(!db.tema) db.tema = '#007bff';
         if(!db.wallpaperText) db.wallpaperText = '';
@@ -543,7 +544,6 @@ if (db.simulasi.utang) salPortal -= totalUtang;
         let pMutasiDari = simpanPilihan('mutasiDari'), pMutasiKe = simpanPilihan('mutasiKe'), pUtang = simpanPilihan('utangDompetId'), pEditKasbon = simpanPilihan('editKasbonDompet'), pPengeluaran = simpanPilihan('pengeluaranDompetId');
         let pKasirAdmin = simpanPilihan('kasirDompetAdmin');
         let pKasirModal = simpanPilihan('kasirDompetModal'), pKasirMasuk = simpanPilihan('kasirDompetMasuk'), pProdModal = simpanPilihan('produkDompetModal'), pProdMasuk = simpanPilihan('produkDompetMasuk'), pProdModalRes = simpanPilihan('produkDompetModalReseller'), pProdMasukRes = simpanPilihan('produkDompetMasukReseller');
-        let pVouModal = simpanPilihan('voucherDompetModal'), pVouMasuk = simpanPilihan('voucherDompetMasuk');
 
         if(document.getElementById('mutasiDari')) { document.getElementById('mutasiDari').innerHTML = opsiDompet; if(pMutasiDari) document.getElementById('mutasiDari').value = pMutasiDari; }
         if(document.getElementById('mutasiKe')) { document.getElementById('mutasiKe').innerHTML = opsiDompet; if(pMutasiKe) document.getElementById('mutasiKe').value = pMutasiKe; }
@@ -565,15 +565,12 @@ if (db.simulasi.utang) salPortal -= totalUtang;
         if(document.getElementById('produkDompetMasuk')) { document.getElementById('produkDompetMasuk').innerHTML = opsiDompetUtang; if(pProdMasuk) document.getElementById('produkDompetMasuk').value = pProdMasuk; }
         if(document.getElementById('produkDompetModalReseller')) { document.getElementById('produkDompetModalReseller').innerHTML = opsiDompetUtang; if(pProdModalRes) document.getElementById('produkDompetModalReseller').value = pProdModalRes; }
         if(document.getElementById('produkDompetMasukReseller')) { document.getElementById('produkDompetMasukReseller').innerHTML = opsiDompetUtang; if(pProdMasukRes) document.getElementById('produkDompetMasukReseller').value = pProdMasukRes; }
-        if(document.getElementById('voucherDompetModal')) { document.getElementById('voucherDompetModal').innerHTML = opsiDompetUtang; if(pVouModal) document.getElementById('voucherDompetModal').value = pVouModal; }
-        if(document.getElementById('voucherDompetMasuk')) { document.getElementById('voucherDompetMasuk').innerHTML = opsiDompetUtang; if(pVouMasuk) document.getElementById('voucherDompetMasuk').value = pVouMasuk; }
         
         try { renderDaftarTransaksiBeranda(); } catch(e) {}
         
         try { renderRiwayatFull(); } catch(e) {}
         
         try { renderDaftarProduk(); } catch(e) {}
-        try { renderDaftarVoucher(); } catch(e) {}
         try { renderDaftarPelanggan(); } catch(e) {}
         try { renderKasbonList(); } catch(e) {}
         try { renderPengeluaranList(); } catch(e) {}

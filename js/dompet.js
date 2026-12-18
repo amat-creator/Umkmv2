@@ -312,54 +312,46 @@
     }
 
 
-    // ===== Beli Voucher: bayar dari satu dompet, nilai masuk ke dompet voucher =====
+    // ===== Beli Voucher: stok voucher potongan modal, dibayar dari satu dompet =====
     function bukaBeliVoucher() {
         if(db.dompet.length < 1) return alert("Buat dompet dulu!");
-        let opsi = db.dompet.map(x => `<option value="${x.id}">${x.nama} (Rp ${formatRupiah(x.saldo)})</option>`).join('');
-        document.getElementById('bvDari').innerHTML = opsi;
-        document.getElementById('bvKe').innerHTML = '<option value="__baru">➕ Buat dompet voucher baru</option>' + opsi;
-        document.getElementById('bvBayar').value = ''; document.getElementById('bvNilai').value = ''; document.getElementById('bvNamaBaru').value = '';
-        ubahTujuanVoucher();
+        if(!db.voucher) db.voucher = [];
+        document.getElementById('bvDari').innerHTML = db.dompet.map(x => `<option value="${x.id}">${x.nama} (Rp ${formatRupiah(x.saldo)})</option>`).join('');
+        ['bvNama','bvPotongan','bvJumlah','bvHarga'].forEach(i => document.getElementById(i).value = '');
+        document.getElementById('bvDaftarNama').innerHTML = db.voucher.map(v => `<option value="${v.nama}">`).join('');
+        document.getElementById('bvStok').innerHTML = db.voucher.length
+            ? '<b>Stok voucher sekarang:</b><br>' + db.voucher.map(v => `🎟️ ${v.nama}: sisa <b>${v.stok}</b> (potong Rp ${formatRupiah(v.potongan)})`).join('<br>')
+            : 'Belum ada voucher.';
+        ['bvJumlah','bvHarga','bvPotongan'].forEach(i => document.getElementById(i).oninput = function(ev) { formatInputRupiah(ev); infoBeliVoucher(); });
+        infoBeliVoucher();
         document.getElementById('modal-beli-voucher').classList.add('active');
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    function ubahTujuanVoucher() {
-        document.getElementById('bvNamaBaru').style.display = document.getElementById('bvKe').value === '__baru' ? 'block' : 'none';
+    function infoBeliVoucher() {
+        let n = getAngkaMurni(document.getElementById('bvJumlah').value), h = getAngkaMurni(document.getElementById('bvHarga').value), p = getAngkaMurni(document.getElementById('bvPotongan').value);
+        document.getElementById('bvInfo').innerHTML = n > 0 && h >= 0 ? `Total bayar: Rp ${formatRupiah(n * h)}` + (p > 0 ? `<br>Hemat bersih per lembar: Rp ${formatRupiah(p - h)}` : '') : '';
     }
     function eksekusiBeliVoucher(e) {
         e.preventDefault();
-        let idDari = document.getElementById('bvDari').value;
-        let idKe = document.getElementById('bvKe').value;
-        let bayar = getAngkaMurni(document.getElementById('bvBayar').value);
-        let nilai = getAngkaMurni(document.getElementById('bvNilai').value);
-        if(bayar <= 0 || nilai <= 0) return alert("Isi uang yang dibayar dan nilai voucher!");
-        let dDari = db.dompet.find(x => String(x.id) === String(idDari));
-        if(!dDari) return alert("Dompet pembayar tidak ditemukan!");
-        let dKe;
-        if(idKe === '__baru') {
-            let nama = document.getElementById('bvNamaBaru').value.trim();
-            if(!nama) return alert("Isi nama dompet voucher baru!");
-            dKe = { id: Date.now(), nama: nama, kategori: 'Bank Digital', saldo: 0, pecahan: [] };
-        } else {
-            dKe = db.dompet.find(x => String(x.id) === String(idKe));
-            if(!dKe) return alert("Dompet voucher tidak ditemukan!");
-            if(String(dKe.id) === String(dDari.id)) return alert("Dompet pembayar dan dompet voucher tidak boleh sama!");
-        }
-        if(dDari.saldo < bayar) {
-            if(!confirm(`Saldo ${dDari.nama} kurang dari uang yang dibayar. Lanjutkan jadi minus?`)) return;
-        }
-        if(idKe === '__baru') db.dompet.push(dKe);
-        dDari.saldo -= bayar;
-        dKe.saldo += nilai;
-        if(!db.mutasiManual) db.mutasiManual = [];
-        db.mutasiManual.push({
-            id: Date.now() + Math.random(), tanggal: ambilTanggal(),
-            dariId: dDari.id, dariNama: dDari.nama, keId: dKe.id, keNama: dKe.nama,
-            nominal: bayar, nilaiMasuk: nilai, voucher: true
-        });
+        let nama = document.getElementById('bvNama').value.trim();
+        let pot = getAngkaMurni(document.getElementById('bvPotongan').value);
+        let jml = getAngkaMurni(document.getElementById('bvJumlah').value);
+        let harga = getAngkaMurni(document.getElementById('bvHarga').value);
+        let dari = db.dompet.find(x => String(x.id) === String(document.getElementById('bvDari').value));
+        if(!nama || pot <= 0 || jml <= 0) return alert("Isi nama, potongan, dan jumlah lembar voucher!");
+        if(!dari) return alert("Dompet pembayar tidak ditemukan!");
+        let total = jml * harga;
+        if(dari.saldo < total) { if(!confirm(`Saldo ${dari.nama} kurang dari Rp ${formatRupiah(total)}. Lanjutkan jadi minus?`)) return; }
+        if(!db.voucher) db.voucher = [];
+        if(!db.beliVoucher) db.beliVoucher = [];
+        let v = db.voucher.find(x => x.nama.toLowerCase() === nama.toLowerCase() && Number(x.potongan) === pot && Number(x.beli) === harga);
+        if(v) { v.stok = Number(v.stok) + jml; }
+        else { v = { id: Date.now() + Math.random(), nama: nama, potongan: pot, beli: harga, stok: jml }; db.voucher.push(v); }
+        dari.saldo -= total;
+        db.beliVoucher.push({ id: Date.now() + Math.random(), tanggal: ambilTanggal(), voucherId: v.id, nama: nama, jumlah: jml, beli: harga, total: total, dompetId: dari.id, dompetNama: dari.nama });
         simpanData();
         document.getElementById('modal-beli-voucher').classList.remove('active');
-        alert(`Berhasil! ${dDari.nama} berkurang Rp ${formatRupiah(bayar)}, ${dKe.nama} bertambah Rp ${formatRupiah(nilai)}.` + (nilai > bayar ? `\nPotongan belimu Rp ${formatRupiah(nilai - bayar)}.` : ''));
+        alert(`Berhasil! ${jml} lembar ${nama} masuk stok.\n${dari.nama} berkurang Rp ${formatRupiah(total)}.`);
     }
 
     function bukaDetailDompet(id) {
@@ -700,6 +692,16 @@
                 totalOut += p.nominal;
             }
         });
+
+        // 3a. Pembelian voucher
+        if (Array.isArray(db.beliVoucher)) {
+            db.beliVoucher.forEach(b => {
+                if (b.tanggal >= tglMulai && b.tanggal <= tglAkhir) {
+                    aliranDana.push({ tgl: b.tanggal, ket: "🎟️ Beli Voucher: " + b.nama + " (" + b.jumlah + " lembar)", tipe: 'OUT', nominal: b.total, dId: b.dompetId });
+                    totalOut += Number(b.total);
+                }
+            });
+        }
 
         // 3b. Ambil dari Pemindahan Saldo Manual (Mutasi Antar Dompet)
         if (Array.isArray(db.mutasiManual)) {

@@ -394,7 +394,7 @@ function salinBackupJSON() {
         // 2. Hapus data
         db.transaksi = []; db.utang = []; db.pengeluaran = []; db.pemasukan = [];
         db.catatan = []; db.produk = []; db.pelanggan = [];
-        db.mutasiManual = []; db.logMutasiDompet = []; db.jadwal = []; db.setoranTitipan = []; db.logKecocokan = []; db.riwayatSaldo = [];
+        db.mutasiManual = []; db.voucher = []; db.beliVoucher = []; db.logMutasiDompet = []; db.jadwal = []; db.setoranTitipan = []; db.logKecocokan = []; db.riwayatSaldo = [];
         db.kategoriProduk = [{ id: 'umum', nama: 'Tanpa Kategori (Umum)' }];
         db.dompet.forEach(d => { d.saldo = 0; d.pecahan = []; });
         _saldoSnapshotDompet = {};
