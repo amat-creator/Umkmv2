@@ -318,6 +318,7 @@ function simpanData(renderFungsiKhusus = null) {
     
     try {
         localStorage.setItem('sistemUMKMPro', jsonString); 
+        if(typeof fbTandaiUbah === 'function') { try { fbTandaiUbah(); } catch(e) {} }
         
         if (typeof renderFungsiKhusus === 'function') {
             renderFungsiKhusus();
