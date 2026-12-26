@@ -1550,6 +1550,24 @@
         <div id="sub-backup" class="card" style="display:none;">
             <button type="button" class="btn-outline btn-back" onclick="kembaliKeMenu()">⬅ Kembali</button>
             
+            <div style="background:#e8f4fd; padding:12px; border-radius:8px; border:1px solid #b8daff; margin-bottom:15px;">
+                <b style="font-size:14px;">☁️ Sinkron Antar HP (Firebase)</b>
+                <div id="fbStatus" class="text-small" style="margin:6px 0 10px;">Belum disambungkan.</div>
+                <textarea id="fbConfigText" rows="4" placeholder="Tempel di sini kode firebaseConfig dari Firebase" style="width:100%; font-size:11px; padding:8px; border-radius:8px; border:1px solid #ccc;"></textarea>
+                <button type="button" class="btn-outline" style="margin-top:6px;" onclick="fbSimpanConfig()">💾 Simpan Konfigurasi</button>
+                <input type="email" id="fbEmail" placeholder="Email" autocomplete="username" style="margin-top:8px;">
+                <input type="password" id="fbPass" placeholder="Password (min. 6 karakter)" autocomplete="current-password">
+                <div class="grid-2">
+                    <button type="button" class="btn-blue" style="color:white;" onclick="fbMasuk(false)">Masuk</button>
+                    <button type="button" class="btn-outline" onclick="fbMasuk(true)">Daftar Baru</button>
+                </div>
+                <div class="grid-2" style="margin-top:6px;">
+                    <button type="button" class="btn-green" onclick="fbSinkronSekarang()">🔄 Sinkron Sekarang</button>
+                    <button type="button" class="btn-outline" onclick="fbKeluar()">Keluar</button>
+                </div>
+                <button type="button" class="btn-outline" style="margin-top:6px; font-size:11px; border-color:#dc3545; color:#dc3545;" onclick="fbHapusConfig()">Hapus pengaturan sinkron dari HP ini</button>
+            </div>
+
             <div style="background: #fff3cd; padding: 10px; border-radius: 8px; border: 1px solid #ffeeba; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <b style="font-size: 12px; color: #856404;">Kapasitas Memori Penyimpanan:</b><br>
@@ -1649,6 +1667,7 @@
 <script src="js/laporan.js"></script>
 <script src="js/data.js"></script>
 <script src="js/struk.js"></script>
+<script src="js/sinkron.js"></script>
 
 <script>
     // Pendaftaran Service Worker agar aplikasi bisa diinstal (PWA)

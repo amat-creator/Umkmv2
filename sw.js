@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amat-pro-v7';
+const CACHE_NAME = 'amat-pro-v8';
 const SHARE_CACHE = 'kasir-share-cache';
 const urlsToCache = [
   './',
@@ -13,6 +13,7 @@ const urlsToCache = [
   './js/laporan.js',
   './js/data.js',
   './js/struk.js',
+  './js/sinkron.js',
   './kasir/',
   './kasir/index.html',
   './style.css',
@@ -29,7 +30,10 @@ const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   'https://cdn.tailwindcss.com/',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
 ];
 
 self.addEventListener('install', (e) => {
@@ -95,7 +99,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.method !== 'GET') return;
   const milikSendiri = url.origin === self.location.origin;
-  if (milikSendiri || url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'cdn.tailwindcss.com') {
+  if (milikSendiri || url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'cdn.tailwindcss.com' || url.hostname === 'www.gstatic.com') {
     e.respondWith(ambil(e.request));
   }
 });
