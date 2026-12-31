@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amat-pro-v8';
+const CACHE_NAME = 'amat-pro-v9';
 const SHARE_CACHE = 'kasir-share-cache';
 const urlsToCache = [
   './',
@@ -14,6 +14,7 @@ const urlsToCache = [
   './js/data.js',
   './js/struk.js',
   './js/sinkron.js',
+  './js/stok.js',
   './kasir/',
   './kasir/index.html',
   './style.css',
