@@ -189,22 +189,61 @@ function salinBackupJSON() {
     // ==========================================
     // MESIN CATATAN BEBAS (NOTES)
     // ==========================================
-    function renderCatatanList() {
-        if(!db.catatan) db.catatan = [];
-        let html = db.catatan.slice().reverse().map(c => `
+    var tabCatatan = 'bebas';
+    function setTabCatatan(t) { tabCatatan = t; renderCatatanList(); }
+
+    function kartuCatatan(c) {
+        return `
         <div class="list-item" style="background:#fff; border:1px solid #ddd; padding:12px; border-radius:8px; margin-bottom:10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-            <div class="flex-between" style="margin-bottom:8px; border-bottom:1px dashed #eee; padding-bottom:5px;">
-                <b style="color:var(--primary); font-size:14px;">📌 ${c.judul}</b>
-                <span class="text-small" style="color:#888;">${formatTanggalIndo(c.tanggal)}</span>
+            <div class="flex-between" style="margin-bottom:8px; border-bottom:1px dashed #eee; padding-bottom:5px; gap:8px;">
+                <b style="color:var(--primary); font-size:14px; word-break:break-word;">${c.otomatis ? '' : '📌 '}${c.judul}</b>
+                <span class="text-small" style="color:#888; white-space:nowrap;">${formatTanggalIndo(c.tanggal)}</span>
             </div>
             <div style="font-size:13px; color:#333; margin-bottom:10px; white-space:pre-wrap;">${c.isi}</div>
             <div style="text-align:right;">
-                <button type="button" class="btn-outline" style="padding:4px 10px; font-size:11px; width:auto; margin:0 5px 0 0;" onclick="editCatatan('${c.id}')">✏️ Edit</button>
+                ${c.otomatis ? '' : `<button type="button" class="btn-outline" style="padding:4px 10px; font-size:11px; width:auto; margin:0 5px 0 0;" onclick="editCatatan('${c.id}')">✏️ Edit</button>`}
                 <button type="button" class="btn-red" style="padding:4px 10px; font-size:11px; width:auto; margin:0;" onclick="hapusCatatan('${c.id}')">🗑️ Hapus</button>
             </div>
-        </div>
-        `).join('');
-        document.getElementById('listCatatanDinamis').innerHTML = html || '<div class="text-center text-small" style="padding:20px;">Belum ada catatan.</div>';
+        </div>`;
+    }
+
+    function renderCatatanList() {
+        if(!db.catatan) db.catatan = [];
+        let bebas = db.catatan.filter(c => !c.otomatis);
+        let ringkasan = db.catatan.filter(c => c.otomatis);
+
+        // tampilan tab
+        let tb = document.getElementById('tabCatBebas'), tr = document.getElementById('tabCatRingkasan');
+        if(tb && tr) {
+            tb.className = tabCatatan === 'bebas' ? 'btn-blue' : 'btn-outline';
+            tr.className = tabCatatan === 'ringkasan' ? 'btn-blue' : 'btn-outline';
+            tb.style.color = tabCatatan === 'bebas' ? 'white' : ''; tr.style.color = tabCatatan === 'ringkasan' ? 'white' : '';
+            tb.innerText = `✍️ Catatan Bebas (${bebas.length})`;
+            tr.innerText = `📊 Ringkasan Harian (${ringkasan.length})`;
+        }
+        let form = document.getElementById('formCatatan');
+        if(form) form.style.display = tabCatatan === 'bebas' ? 'block' : 'none';
+
+        let cari = ((document.getElementById('cariCatatan') || {}).value || '').toLowerCase().trim();
+        let sumber = tabCatatan === 'bebas' ? bebas : ringkasan;
+        if(cari) sumber = sumber.filter(c => String(c.judul).toLowerCase().includes(cari) || String(c.isi).toLowerCase().includes(cari));
+
+        let html = '';
+        if(tabCatatan === 'bebas') {
+            html = sumber.slice().reverse().map(kartuCatatan).join('');
+        } else {
+            // kelompokkan per bulan, bulan terbaru terbuka
+            let urut = sumber.slice().sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+            let grup = {};
+            urut.forEach(c => { let k = String(c.tanggal).slice(0, 7); (grup[k] = grup[k] || []).push(c); });
+            let kunci = Object.keys(grup);
+            html = kunci.map((k, i) => {
+                let namaBulan = new Date(k + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+                return `<details ${(i === 0 || cari) ? 'open' : ''} style="margin-bottom:10px;"><summary style="cursor:pointer; font-weight:bold; padding:8px 10px; background:#eef3ff; border-radius:8px; margin-bottom:8px;">📅 ${namaBulan} <span class="text-small">(${grup[k].length} hari)</span></summary>${grup[k].map(kartuCatatan).join('')}</details>`;
+            }).join('');
+        }
+        let kosong = tabCatatan === 'bebas' ? (cari ? 'Catatan tidak ditemukan.' : 'Belum ada catatan bebas. Tulis ide, pengingat, atau nomor penting di atas.') : (cari ? 'Ringkasan tidak ditemukan.' : 'Belum ada ringkasan harian. Ringkasan muncul otomatis setelah ada transaksi.');
+        document.getElementById('listCatatanDinamis').innerHTML = html || `<div class="text-center text-small" style="padding:20px;">${kosong}</div>`;
     }
 
     function eksekusiSimpanCatatan(e) {
@@ -261,9 +300,12 @@ function salinBackupJSON() {
     }
 
     function hapusSemuaCatatan() {
-        if(db.catatan.length === 0) return alert("Belum ada catatan untuk dihapus!");
-        if(confirm("⚠️ PERINGATAN! Yakin ingin menghapus SEMUA catatan? Data yang dihapus tidak bisa dikembalikan.")) {
-            db.catatan = [];
+        let bebas = tabCatatan === 'bebas';
+        let sasaran = db.catatan.filter(c => bebas ? !c.otomatis : !!c.otomatis);
+        if(sasaran.length === 0) return alert(bebas ? "Belum ada catatan bebas untuk dihapus!" : "Belum ada ringkasan harian untuk dihapus!");
+        let nama = bebas ? `${sasaran.length} CATATAN BEBAS (yang kamu tulis sendiri)` : `${sasaran.length} RINGKASAN HARIAN (otomatis)`;
+        if(confirm(`⚠️ PERINGATAN!\n\nYang akan dihapus: ${nama}.\n${bebas ? 'Ringkasan harian tidak ikut terhapus.' : 'Catatan bebasmu tidak ikut terhapus.'}\n\nData yang dihapus tidak bisa dikembalikan. Lanjut?`)) {
+            db.catatan = db.catatan.filter(c => bebas ? !!c.otomatis : !c.otomatis);
             simpanData();
             renderCatatanList();
         }

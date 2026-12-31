@@ -35,6 +35,14 @@
 
     // ===== STOK (opsional per produk): p.stok = angka, kosong/null = tanpa stok =====
     function produkPakaiStok(p) { return !!p && p.stok !== null && p.stok !== undefined && p.stok !== '' && !isNaN(Number(p.stok)); }
+    // Catat pergerakan stok (riwayat per barang). jml: + masuk, - keluar. jenis: awal|tambah|jual|kembali|koreksi
+    function catatStok(p, jenis, jml, ket) {
+        if(!p || !jml) return;
+        if(!db.logStok) db.logStok = [];
+        let d = new Date();
+        db.logStok.push({ id: Date.now() + Math.random(), t: ambilTanggal(), j: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), p: p.id, n: p.nama, k: jenis, d: Number(jml), s: Number(p.stok), ket: ket || '' });
+        if(db.logStok.length > 6000) db.logStok = db.logStok.slice(db.logStok.length - 6000);
+    }
     function kembalikanStokByTransId(transId) {
         let t = db.transaksi.find(x => String(x.id) === String(transId));
         if(t && t.voucherId) {
@@ -44,7 +52,7 @@
         }
         if(!t || !t.stokProdukId) return;
         let p = db.produk.find(x => String(x.id) === String(t.stokProdukId));
-        if(produkPakaiStok(p)) p.stok = Number(p.stok) + (Number(t.stokQty) || 0);
+        if(produkPakaiStok(p)) { p.stok = Number(p.stok) + (Number(t.stokQty) || 0); catatStok(p, 'kembali', Number(t.stokQty) || 0, 'Transaksi dihapus'); }
         t.stokProdukId = null;
     }
 
@@ -208,6 +216,7 @@
         if(!db.pengeluaran) db.pengeluaran = [];
         if(!db.mutasiManual) db.mutasiManual = [];
         if(!db.voucher) db.voucher = [];
+        if(!db.logStok) db.logStok = [];
         if(!db.beliVoucher) db.beliVoucher = [];
         if(!db.jadwal) db.jadwal = [];
         if(!db.pemasukanLain) db.pemasukanLain = [];
@@ -588,6 +597,8 @@ if (db.simulasi.utang) salPortal -= totalUtang;
         try { renderDaftarDompetFolder(); } catch(e) { console.log("Gagal memuat folder dompet: ", e); }
         
         try { renderAlokasiList(); } catch(e) {}
+        try { renderStok(); } catch(e) {}
+        try { renderCatatanList(); } catch(e) {}
     }
 
     // Pendaftaran Service Worker agar aplikasi bisa diinstal (PWA)

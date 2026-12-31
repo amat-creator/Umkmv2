@@ -1092,7 +1092,7 @@
         let teks = daftar.map(x => `• ${x.p.nama}: ${x.lama} → ${x.baru}`).join('\n');
         if(!confirm(`Stok berikut akan DIUBAH mengikuti barang di rak:\n\n${teks}\n\nLanjut?`)) return;
         if(!db.logKecocokan) db.logKecocokan = [];
-        daftar.forEach(x => { x.p.stok = x.baru; db.logKecocokan.push({ id: Date.now() + Math.random(), tanggal: ambilTanggal(), jenis: 'Stok', nama: x.p.nama, lama: x.lama, baru: x.baru }); });
+        daftar.forEach(x => { x.p.stok = x.baru; catatStok(x.p, 'koreksi', x.baru - x.lama, 'Cek Kecocokan (hitung di rak)'); db.logKecocokan.push({ id: Date.now() + Math.random(), tanggal: ambilTanggal(), jenis: 'Stok', nama: x.p.nama, lama: x.lama, baru: x.baru }); });
         simpanData();
         renderCekKecocokan();
         alert(`✅ ${daftar.length} stok produk sudah disesuaikan.`);

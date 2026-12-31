@@ -127,7 +127,7 @@
                     sumber: sumberFinal,
                     diskon: diskonBarisIni 
                 };
-                if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; }
+                if(existing && produkPakaiStok(existing)) { existing.stok = Number(existing.stok) - qPerItem; tr.stokProdukId = existing.id; tr.stokQty = qPerItem; catatStok(existing, 'jual', -qPerItem, 'Penjualan' + (nmPel && nmPel !== 'Umum' ? ' ke ' + nmPel : '')); }
                 if(vKasir) { tr.voucherId = vKasir.id; tr.voucherNama = vKasir.nama; tr.voucherQty = qPerItem; tr.voucherPotong = potPerItem * qPerItem; tr.voucherBeli = beliPerItem * qPerItem; tr.modalAwal = m * qPerItem; vKasir.stok = Number(vKasir.stok) - qPerItem; }
                 if(existing && existing.titipanPemilik) { tr.titipanPemilik = existing.titipanPemilik; }
                 db.transaksi.push(tr);

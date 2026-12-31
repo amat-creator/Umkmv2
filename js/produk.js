@@ -126,9 +126,9 @@
             if(!nama) return alert("Isi nama produk!");
             if(idEdit !== "") { 
                 let p = db.produk.find(x => String(x.id) === String(idEdit)); 
-                if(p) { p.nama=nama; p.kategoriId=katId; p.modal=m; p.harga=j; p.modalReseller=mr; p.hargaReseller=hr; p.dompetModal=dModal; p.dompetMasuk=dMasuk; p.dompetModalReseller=dModalRes; p.dompetMasukReseller=dMasukRes; p.stok=stokVal; p.stokMin=stokMinVal; p.titipanPemilik=titipanTxt; p.sumber=titipanTxt ? titipanSumber : undefined; } 
+                if(p) { let stokLama = produkPakaiStok(p) ? Number(p.stok) : null; if(stokVal !== null && stokLama !== null && stokVal !== stokLama) { p.stok = stokVal; catatStok(p, 'koreksi', stokVal - stokLama, 'Diubah di form produk'); } else if(stokVal !== null && stokLama === null) { p.stok = stokVal; catatStok(p, 'awal', stokVal, 'Stok awal'); } p.nama=nama; p.kategoriId=katId; p.modal=m; p.harga=j; p.modalReseller=mr; p.hargaReseller=hr; p.dompetModal=dModal; p.dompetMasuk=dMasuk; p.dompetModalReseller=dModalRes; p.dompetMasukReseller=dMasukRes; p.stok=stokVal; p.stokMin=stokMinVal; p.titipanPemilik=titipanTxt; p.sumber=titipanTxt ? titipanSumber : undefined; } 
             } else { 
-                db.produk.push({ id: Date.now(), nama: nama, kategoriId: katId, modal: m, harga: j, modalReseller: mr, hargaReseller: hr, dompetModal: dModal, dompetMasuk: dMasuk, dompetModalReseller: dModalRes, dompetMasukReseller: dMasukRes, jenis: 'Digital', stok: stokVal, stokMin: stokMinVal, titipanPemilik: titipanTxt, sumber: titipanTxt ? titipanSumber : undefined }); 
+                db.produk.push({ id: Date.now(), nama: nama, kategoriId: katId, modal: m, harga: j, modalReseller: mr, hargaReseller: hr, dompetModal: dModal, dompetMasuk: dMasuk, dompetModalReseller: dModalRes, dompetMasukReseller: dMasukRes, jenis: 'Digital', stok: stokVal, stokMin: stokMinVal, titipanPemilik: titipanTxt, sumber: titipanTxt ? titipanSumber : undefined }); if(stokVal !== null) catatStok(db.produk[db.produk.length - 1], 'awal', stokVal, 'Stok awal'); 
             } 
             batalEditProduk(); simpanData(); 
         } catch(err) { alert("Error: " + err.message); }
@@ -191,6 +191,7 @@
         let n = parseInt(String(jawab).replace(/\D/g, ''));
         if(!n || n < 1) return alert("Jumlah tidak valid.");
         p.stok = Number(p.stok) + n;
+        catatStok(p, 'tambah', n, 'Barang masuk');
         simpanData();
         alert(`✅ Stok "${p.nama}" sekarang ${p.stok}.`);
     }
