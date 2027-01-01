@@ -653,6 +653,14 @@
         </div>
     </div>
 
+    <div id="page-stok" class="page">
+        <div class="card">
+            <p class="text-small" style="margin-bottom: 12px;">Hanya barang yang kolom Stok-nya diisi di menu Produk. Produk digital tanpa stok tidak muncul di sini.</p>
+            <div id="wrapCariStok"><input type="text" id="cariStok" placeholder="🔍 Cari nama barang..." oninput="renderStok()"></div>
+            <div id="isiStok"></div>
+        </div>
+    </div>
+
     <div id="page-utang" class="page">
         <div class="card">
             <button type="button" class="btn-outline btn-back" onclick="bukaHalaman('menu', null, 'Menu Lainnya')">⬅ Kembali ke Menu</button>
@@ -737,7 +745,6 @@
             <div class="menu-btn" onclick="bukaSubHalaman('sub-struk-manual')"><span>🖨️</span>Struk Manual</div>
             <div class="menu-btn" onclick="location.href='kasir/'"><span>🧾</span>Kasir Struk</div>
             <div class="menu-btn" onclick="bukaSubHalaman('sub-catatan')"><span>📒</span>Catatan (Notes)</div>
-            <div class="menu-btn" onclick="bukaStok()"><span>📦</span>Stok</div>
 
             <div class="menu-section-title">📊 Laporan & Data</div>
             <div class="menu-btn" onclick="bukaSubHalaman('sub-grafik')"><span>📈</span>Grafik Bisnis</div>
@@ -1529,14 +1536,6 @@
             </div>
         </div>
 
-        <div id="sub-stok" class="card" style="display:none;">
-            <button type="button" class="btn-outline btn-back" onclick="tutupStok()">⬅ Kembali</button>
-            <h4 style="margin: 0 0 5px;">📦 Stok Barang</h4>
-            <p class="text-small" style="margin-bottom: 12px;">Hanya barang yang kolom Stok-nya diisi di menu Produk. Produk digital tanpa stok tidak muncul di sini.</p>
-            <div id="wrapCariStok"><input type="text" id="cariStok" placeholder="🔍 Cari nama barang..." oninput="renderStok()"></div>
-            <div id="isiStok"></div>
-        </div>
-
         <div id="sub-catatan" class="card" style="display:none;">
             <button type="button" class="btn-outline btn-back" onclick="kembaliKeMenu()">⬅ Kembali</button>
             <div class="flex-between" style="margin-bottom: 5px;">
@@ -1663,6 +1662,10 @@
     <div class="nav-item" onclick="bukaHalaman('produk', this, 'Data Produk')">
         <i class="fas fa-box-open nav-icon"></i>
         <span>Produk</span>
+    </div>
+    <div class="nav-item" onclick="bukaHalaman('stok', this, 'Stok Barang'); bukaStok();">
+        <i class="fas fa-boxes-stacked nav-icon"></i>
+        <span>Stok</span>
     </div>
     <div class="nav-item" onclick="bukaHalaman('menu', this, 'Menu Lainnya')">
         <i class="fas fa-cog nav-icon"></i>
