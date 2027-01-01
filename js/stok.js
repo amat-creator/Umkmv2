@@ -7,15 +7,8 @@ function stokEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, func
 
 function bukaStok() {
     tabStok = 'habis'; stokDetailId = null;
-    try { bukaSubHalaman('sub-stok'); } catch (e) {}
-    var el = document.getElementById('sub-stok');
-    if (el) el.style.display = 'block';
+    var c = document.getElementById('cariStok'); if (c) c.value = '';
     renderStok();
-}
-function tutupStok() {
-    var el = document.getElementById('sub-stok');
-    if (el) el.style.display = 'none';
-    try { kembaliKeMenu(); } catch (e) {}
 }
 function setTabStok(t) { tabStok = t; stokDetailId = null; renderStok(); }
 function bukaRiwayatStok(id) { stokDetailId = id; stokLimit = 60; renderStok(); window.scrollTo({ top: 0 }); }
