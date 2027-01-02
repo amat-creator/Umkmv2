@@ -332,6 +332,73 @@
         </div>
     </div>
 
+    <div id="modal-barang" class="modal-popup">
+        <div class="popup-content" style="max-height:88vh; overflow-y:auto;">
+            <h4 id="judulBarang" style="margin-bottom: 10px;">📦 Barang Baru</h4>
+            <form onsubmit="simpanBarang(event)">
+                <input type="hidden" id="brgId" value="">
+                <label class="text-small" style="text-align:left; display:block;">Nama Barang:</label>
+                <input type="text" id="brgNama" required>
+                <label class="text-small" style="text-align:left; display:block; margin-top:8px;">Kategori (Folder):</label>
+                <select id="brgKategori"></select>
+                <div class="grid-2" style="margin-top:8px;">
+                    <div><label class="text-small" style="text-align:left; display:block;">Harga Modal:</label><input type="text" inputmode="numeric" id="brgModal" oninput="formatInputRupiah(event)" required></div>
+                    <div><label class="text-small" style="text-align:left; display:block;">Harga Jual:</label><input type="text" inputmode="numeric" id="brgHarga" oninput="formatInputRupiah(event)" required></div>
+                </div>
+                <div class="grid-2" style="margin-top:8px;">
+                    <div><label class="text-small" style="text-align:left; display:block;">Stok <span id="brgStokKet">Awal</span>:</label><input type="text" inputmode="numeric" id="brgStok" oninput="formatInputRupiah(event)" required></div>
+                    <div><label class="text-small" style="text-align:left; display:block;">Batas Minimum:</label><input type="text" inputmode="numeric" id="brgStokMin" oninput="formatInputRupiah(event)" placeholder="0"></div>
+                </div>
+                <label class="text-small" style="text-align:left; display:block; color:#dc3545; font-weight:bold; margin-top:8px;">Ambil Modal Dari Dompet:</label>
+                <select id="brgDompetModal"></select>
+                <label class="text-small" style="text-align:left; display:block; color:#28a745; font-weight:bold; margin-top:8px;">Uang Masuk Ke Dompet:</label>
+                <select id="brgDompetMasuk"></select>
+                <label class="text-small" style="text-align:left; display:block; margin-top:8px;">Titipan milik (kosongkan kalau barang sendiri):</label>
+                <input type="text" id="brgTitipan" placeholder="Nama pemilik barang">
+                <div class="grid-2" style="margin-top: 15px;">
+                    <button type="submit" class="btn-green">💾 Simpan</button>
+                    <button type="button" class="btn-red" onclick="document.getElementById('modal-barang').classList.remove('active')">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-sampel" class="modal-popup">
+        <div class="popup-content">
+            <h4 style="margin-bottom: 10px;">🎁 Keluarkan Sampel</h4>
+            <form onsubmit="eksekusiSampel(event)">
+                <input type="hidden" id="spId" value="">
+                <div id="spNama" style="font-weight:bold; margin-bottom:4px;"></div>
+                <div id="spStok" class="text-small" style="margin-bottom:8px;"></div>
+                <label class="text-small" style="text-align:left; display:block;">Jumlah Sampel:</label>
+                <input type="text" inputmode="numeric" id="spJumlah" value="1" oninput="formatInputRupiah(event); hitungSampel();" required>
+                <label class="text-small" style="text-align:left; display:block; margin-top:8px;">Biaya (Modal) yang Dicatat (Rp):</label>
+                <input type="text" inputmode="numeric" id="spBiaya" oninput="formatInputRupiah(event)" required>
+                <label class="text-small" style="text-align:left; display:block; color:#dc3545; font-weight:bold; margin-top:8px;">Dipotong dari Dompet:</label>
+                <select id="spDompet"></select>
+                <label class="text-small" style="text-align:left; display:block; margin-top:8px;">Diberikan ke (opsional):</label>
+                <input type="text" id="spKe" placeholder="Nama calon pembeli">
+                <div class="text-small" style="margin-top:8px; color:#666;">Stok berkurang, dan biaya masuk ke daftar Pengeluaran serta memotong dompet yang dipilih.</div>
+                <div class="grid-2" style="margin-top: 15px;">
+                    <button type="submit" class="btn-green">🎁 Keluarkan</button>
+                    <button type="button" class="btn-red" onclick="document.getElementById('modal-sampel').classList.remove('active')">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-kategori-barang" class="modal-popup">
+        <div class="popup-content" style="max-height:88vh; overflow-y:auto;">
+            <h4 style="margin-bottom: 10px;">📁 Kategori Barang</h4>
+            <div style="display:flex; gap:6px;">
+                <input type="text" id="katBarangBaru" placeholder="Nama kategori baru" style="margin:0;">
+                <button type="button" class="btn-green" style="width:auto; margin:0;" onclick="tambahKategoriBarang()">Tambah</button>
+            </div>
+            <div id="listKategoriBarang" style="margin-top:12px;"></div>
+            <button type="button" class="btn-red" style="margin-top:10px;" onclick="document.getElementById('modal-kategori-barang').classList.remove('active'); renderStok();">Tutup</button>
+        </div>
+    </div>
+
     <div id="modal-pilih-voucher" class="modal-popup">
         <div class="popup-content">
             <h4 style="margin-bottom: 10px;">🎟️ Pilih Voucher</h4>
@@ -655,7 +722,11 @@
 
     <div id="page-stok" class="page">
         <div class="card">
-            <p class="text-small" style="margin-bottom: 12px;">Hanya barang yang kolom Stok-nya diisi di menu Produk. Produk digital tanpa stok tidak muncul di sini.</p>
+            <p class="text-small" style="margin-bottom: 10px;">Tempat mengurus barang fisik: tambah, edit, hapus, stok, dan sampel. Produk digital tanpa stok tetap di halaman Produk.</p>
+            <div class="grid-2" style="margin-bottom:10px;">
+                <button type="button" class="btn-green" style="margin:0;" onclick="bukaFormBarang()">➕ Barang Baru</button>
+                <button type="button" class="btn-outline" style="margin:0;" onclick="bukaKategoriBarang()">📁 Kategori</button>
+            </div>
             <div id="wrapCariStok"><input type="text" id="cariStok" placeholder="🔍 Cari nama barang..." oninput="renderStok()"></div>
             <div id="isiStok"></div>
         </div>
