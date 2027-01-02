@@ -261,6 +261,7 @@
         db.kategoriProduk.forEach(k => {
             rekap[k.id] = { nama: k.nama, qty: 0, omset: 0, untung: 0 };
         });
+        (db.kategoriBarang || []).forEach(k => { rekap[k.id] = { nama: '📦 ' + k.nama, qty: 0, omset: 0, untung: 0 }; });
         rekap['umum'] = rekap['umum'] || { nama: 'Tanpa Kategori (Umum)', qty: 0, omset: 0, untung: 0 };
 
         db.transaksi.forEach(t => {

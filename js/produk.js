@@ -90,7 +90,7 @@
         let kw = (document.getElementById('cariProdukListInput') || {}).value || ""; kw = kw.toLowerCase();
         let container = document.getElementById('listProduk'); let html = '';
         db.kategoriProduk.forEach(kat => {
-            let prods = db.produk.filter(p => p.kategoriId === kat.id && (p.nama.toLowerCase().includes(kw) || kat.nama.toLowerCase().includes(kw)));
+            let prods = db.produk.filter(p => !produkPakaiStok(p) && p.kategoriId === kat.id && (p.nama.toLowerCase().includes(kw) || kat.nama.toLowerCase().includes(kw)));
             if(prods.length > 0) {
                 html += `<div class="kat-folder" onclick="toggleKatFolder('${kat.id}')">📁 ${kat.nama} <span style="background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:15px; font-size:11px;">${prods.length} Produk</span></div>`;
                 html += `<div id="kat-konten-${kat.id}" class="kat-content ${kw !== '' ? 'active' : ''}">`;
@@ -131,6 +131,7 @@
                 db.produk.push({ id: Date.now(), nama: nama, kategoriId: katId, modal: m, harga: j, modalReseller: mr, hargaReseller: hr, dompetModal: dModal, dompetMasuk: dMasuk, dompetModalReseller: dModalRes, dompetMasukReseller: dMasukRes, jenis: 'Digital', stok: stokVal, stokMin: stokMinVal, titipanPemilik: titipanTxt, sumber: titipanTxt ? titipanSumber : undefined }); if(stokVal !== null) catatStok(db.produk[db.produk.length - 1], 'awal', stokVal, 'Stok awal'); 
             } 
             batalEditProduk(); simpanData(); 
+            if(stokVal !== null) alert("📦 Produk yang memakai stok dipindah ke halaman Stok. Kelola barang fisik di sana.");
         } catch(err) { alert("Error: " + err.message); }
     }
     function editProduk(id) { 

@@ -18,7 +18,7 @@
             text += "### DATA PRODUK ###\nNama Produk\tKategori\tHarga Modal\tHarga Jual\tDompet Modal\tDompet Masuk\tDompet Modal Reseller\tDompet Masuk Reseller\n";
             db.produk.forEach(p => { 
                 let n = (p.nama||'').toString().replace(/\t|\n/g,' '); 
-                let katObj = db.kategoriProduk.find(k => k.id === p.kategoriId);
+                let katObj = db.kategoriProduk.find(k => k.id === p.kategoriId) || (db.kategoriBarang || []).find(k => k.id === p.kategoriId);
                 let namaKat = katObj ? katObj.nama : 'Umum';
                 text += `${n}\t${namaKat}\t${p.modal||0}\t${p.harga||0}\t${p.dompetModal||'none'}\t${p.dompetMasuk||'none'}\t${p.dompetModalReseller||'none'}\t${p.dompetMasukReseller||'none'}\n`; 
             });

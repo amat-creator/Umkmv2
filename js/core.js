@@ -5,7 +5,7 @@
         kategoriProduk: [], pengeluaran: [], simulasi: { piutang: false, utang: false, terapkanKeHeader: false }, 
         templateWA: null, tema: '#007bff', filterRiwayat: 'semua', filterAlokasi: 'bulanIni', filterRiwayatCustom: {mulai: '', akhir: ''},
         strukToggle: { tanggal: true, pelanggan: true, barang: true, admin: true, total: true, alignHeader: 'center' },
-        mutasiManual: [], voucher: [], beliVoucher: []
+        mutasiManual: [], voucher: [], beliVoucher: [], logStok: [], kategoriBarang: []
     };
     
     let filterSaatIni = 'semua';
@@ -217,6 +217,7 @@
         if(!db.mutasiManual) db.mutasiManual = [];
         if(!db.voucher) db.voucher = [];
         if(!db.logStok) db.logStok = [];
+        if(!db.kategoriBarang || !db.kategoriBarang.length) db.kategoriBarang = [{ id: 'b_umum', nama: 'Tanpa Kategori (Umum)' }];
         if(!db.beliVoucher) db.beliVoucher = [];
         if(!db.jadwal) db.jadwal = [];
         if(!db.pemasukanLain) db.pemasukanLain = [];
